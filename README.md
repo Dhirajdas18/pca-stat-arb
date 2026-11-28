@@ -124,7 +124,7 @@ assumed ₹7.5 lakh per lot (SEBI's 2015 band of ₹5-10 lakh, which could only 
 - **Whole lots can't hold the hedges.** At ₹1 crore, 65% of Avellaneda–Lee's position-days are smaller than
   half a lot and drop out; at ₹5 crore still 47%.
 
-### 6. 24 settings, weekly rebalancing included: the best clears cash but not the luck bar
+### 6. 24 settings, weekly rebalancing included: the best clears cash but not the luck bar, then fades
 
 <a href="docs/img/search.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/search.png"><img src="docs/img/search.gif" alt="Sharpe after futures costs of 24 settings on 2014-2019, best 0.23, against a luck bar of 1.17" width="720"></picture></a>
 
@@ -140,10 +140,12 @@ the pass rule were [written down and pushed](runs/preregistration.md) before the
   one 0.04 (not tested for significance).
 - **The winner fails the gate.** Residual reversal, noise band, 252 days, weekly: Sharpe 0.23 against a luck bar
   of 1.17. By the rule fixed in advance the strategy fails, whatever the later windows show.
-- **The later windows were read with the cost code before this review's fixes.** That code charged today's 0.05%
-  STT on every date and counted orders on expiry days twice, so it overstates costs. With it, the winner's
-  Sharpe was −0.16 in 2020-2022 and −2.04 in 2023 – Nov 2025, and 0 of 24 settings beat cash in either
-  (2023-2025 had also been viewed in earlier work for other questions).
+- **The later windows split.** The winner beat cash in 2020-2022 (Sharpe 0.20; 6 of 24 settings above cash)
+  and lost in 2023 – Nov 2025 (−1.59; 0 of 24). These come from `runs/check_corrected.json`: the first, once-only
+  run (`runs/check.json`, −0.16 and −2.04) used cost code that charged today's 0.05% STT on every date and
+  counted expiry-day orders twice, so after the review fixed both, the windows were recomputed once with the
+  owner's approval, winner and rule unchanged (see the [addendum](runs/preregistration.md)). 2023-2025 had also
+  been viewed in earlier work for other questions.
 - **Avellaneda–Lee didn't beat the baseline.** Its best setting (15 factors, weekly) against the best reversal:
   Sharpe 0.41 lower (z −0.9).
 
@@ -160,7 +162,8 @@ year's return on capital for the book that did best before costs.
   charges take 7.0%, slippage 22.8% and rolls 6.3%, leaving +1.2% over cash.
 - **It lives or dies on slippage.** Its after-cost Sharpe is 0.95 with no slippage, 0.59 at 0.02% and 0.04 at
   0.05% a side.
-- **It fails the pre-registered test.** The winner of 24 settings: Sharpe 0.23 against a luck bar of 1.17.
+- **It fails the pre-registered test.** The winner of 24 settings: Sharpe 0.23 against a luck bar of 1.17;
+  later 0.20 in 2020-2022 and −1.59 in 2023 – Nov 2025.
 
 | Situation | Do | Don't |
 |---|---|---|
@@ -194,7 +197,8 @@ and nothing after 26 Nov 2025 is read from it. Tests run on hand-made cases.
 - `src/psa/costs.py`: Zerodha futures charges, slippage, rolls and the cash leg on margin capital.
 - `src/psa/reports.py`, `plots.py`, `site.py`: report numbers and charts, chart style, the lab page.
 - Conventions: settings are chosen on 2014-2019 (2013 only as lookback) and checked once on 2020-2022 and
-  2023 – Nov 2025 (`runs/check.json`; `psa report check` refuses to run again); annual figures by calendar time.
+  2023 – Nov 2025 (`runs/check.json`; recomputed once after a cost fix into `runs/check_corrected.json`;
+  `psa report check` and `recheck` refuse to run again); annual figures by calendar time.
 - Data: NSE daily bhavcopy archive (stocks and stock futures), local only.
 - Charts: every chart is a PNG plus an animated GIF made by `psa report`.
 
