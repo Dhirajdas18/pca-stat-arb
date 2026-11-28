@@ -25,7 +25,7 @@ def day_model(vals: np.ndarray, i: int, fno_row: np.ndarray, k,
     cols = fno_row & (np.isnan(win).mean(axis=0) <= 0.05) & ~np.isnan(last).any(axis=0)
     if cols.sum() < 10:
         return None
-    ev, vecs, sd = pca.eigen(np.nan_to_num(win[:, cols]))
+    ev, vecs, sd = pca.eigen(np.nan_to_num(win[:, cols]))  # the ≤ 5% missing returns count as 0
     kk = pca.n_noise(ev, pca_days) if k == "noise" else k
     w = pca.weights(vecs, sd, kk)
     r60 = last[:, cols]

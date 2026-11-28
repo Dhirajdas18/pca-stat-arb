@@ -19,7 +19,7 @@ what the strategy can trade and how each piece is built.
 - [x] The trading rules against a simple residual-reversal baseline, before costs
 - [x] Futures costs, rolls, margin and the capital whole lots need
 - [x] A small settings search, the deflated Sharpe check and two once-only checks on later years
-- [x] What to use: PCA as a risk model, not a futures stat-arb book at retail costs
+- [x] What to use: PCA as a view of market exposure, not a futures stat-arb book at retail costs
 
 ## Findings
 
@@ -74,7 +74,7 @@ separate test fits the same model to 500 made-up 60-day paths whose speed is kno
 
 - **60 days can't measure the speed.** A true half-life of 20 days is estimated at 6.8 days (10%-90%: 2.8-16.6);
   a random walk, which never comes back, is estimated at 9.3 days and passes the speed filter 72% of the time.
-- **So the filter keeps almost everything.** 99% of 253,500 stock-days pass, median half-life 4.8-5.0 days.
+- **And the filter keeps almost everything.** 99% of 253,500 stock-days pass, median half-life 4.8-5.0 days.
 - **The s-score still points the right way.** Rank correlation of −s with the next 5 days' residual: 0.0172
   (t 2.8) with the noise-band factors, 0.0203 (t 3.8) with 15.
 - **But the move is small.** Over the next 5 days, stocks below −1.25 gained +0.10% (noise band) and +0.14% (15
@@ -97,75 +97,78 @@ from day t+1, and are measured per rupee of total position (longs plus shorts), 
   factors 0.69. Paired against it, Avellaneda–Lee's Sharpe is 0.07 lower (z −0.2) and 0.51 higher (z +1.1):
   no clear edge for the extra machinery.
 - **The books are market-neutral.** Beta to the F&O basket between 0.003 and 0.031.
-- **They trade a lot.** 28% to 43% of the gross book changes hands every day; costs come next.
+- **They trade a lot.** Buys plus sells come to 28% to 43% of the gross book a day; costs come next.
+- **The speed filter is left out.** It keeps 99% of stock-days anyway (finding 3).
 
-### 5. After futures costs every book loses money: costs take 42-58% of capital a year
+### 5. After futures costs the best book barely breaks even: costs take 31-43% of capital a year
 
-<a href="docs/img/costs.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/costs.png"><img src="docs/img/costs.gif" alt="Sharpe ratio of four books before costs (0.69 to 1.22) and after futures costs at ₹1 crore and 20% margin (−0.39 to −2.05)" width="720"></picture></a>
+<a href="docs/img/costs.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/costs.png"><img src="docs/img/costs.gif" alt="Sharpe ratio of four books before costs (0.69 to 1.22) and after futures costs at ₹1 crore and 20% margin (−1.34 to +0.04)" width="720"></picture></a>
 
 The four books of finding 4 traded with stock futures: Zerodha's futures charges as listed on 28 Nov 2026
-(brokerage 0.03% up to ₹20 an order, STT 0.05% on sells, stamp duty 0.002% on buys, plus exchange, SEBI and
-GST charges), 0.05% slippage each way, and every open position rolled to the next month on each of the 86 expiry
-days. Capital is posted as margin at 20% (₹1 crore of capital holds ₹5 crore of positions); returns are over
-the cash rate, with the futures cash leg on any net long or short. Whole lots are tried with an assumed
-₹7.5 lakh per lot (SEBI's 2015 band of ₹5-10 lakh, which could only be confirmed for index contracts).
+(brokerage 0.03% up to ₹20 an order, stamp duty 0.002% on buys, plus exchange, SEBI and GST charges) with
+STT on sells at the rate of each date (0.01% before April 2023, then 0.0125%, 0.02% from October 2024 and 0.05%
+from April 2026), 0.05% slippage each way, and every position moved to the next month's contract on each of the
+86 expiry days. Capital is posted as margin at 20% (₹1 crore of capital holds ₹5 crore of positions); returns
+are over the cash rate, with the futures cash leg on any net long or short. Whole lots are tried with an
+assumed ₹7.5 lakh per lot (SEBI's 2015 band of ₹5-10 lakh, which could only be confirmed for index contracts).
 
-- **Every book loses after costs.** At ₹1 crore and 20% margin: Avellaneda–Lee −16.3% a year (Sharpe −0.74)
-  with the noise band and −32.4% (−1.84) with 15 factors; residual reversal −11.8% (−0.39) and −43.1%
-  (−2.05).
-- **Charges, slippage and rolls all matter.** For Avellaneda–Lee with the noise band they cost 14.5%, 17.3%
-  and 10.1% of capital a year (41.9% in all; 48.9% to 57.8% for the other books); the cash leg is near zero because the book is nearly as long as short.
-- **More capital or less leverage doesn't fix it.** Its Sharpe runs from −0.82 (₹50 lakh) to −0.58 (₹5
-  crore), and −0.71 to −0.79 at 15% and 30% margin.
-- **Only with no slippage at all is anything positive.** Sharpe 0.32 (Avellaneda–Lee) and 0.56 (residual
-  reversal) with the noise band, still with charges and rolls; at 0.02% slippage −0.11 and 0.18.
+- **Only one book stays above cash, barely.** At ₹1 crore and 20% margin: residual reversal with the noise band
+  +1.2% a year (Sharpe 0.04); Avellaneda–Lee with the noise band −5.8% (−0.26); with 15 factors −19.0% (−1.08)
+  and residual reversal −28.1% (−1.34).
+- **Slippage is the biggest cost.** For Avellaneda–Lee with the noise band: charges 7.6%, slippage 17.3%, rolls
+  6.5% of capital a year (31.4% in all; 36.0% to 42.8% for the other books).
+- **More capital or less leverage changes little.** Its Sharpe runs from −0.34 (₹50 lakh) to −0.11 (₹5 crore),
+  and −0.23 to −0.31 at 15% and 30% margin.
+- **Lower slippage is what matters.** At 0.02% slippage a side: Sharpe 0.35 (Avellaneda–Lee) and 0.59 (residual
+  reversal) with the noise band; with none, 0.76 and 0.95.
 - **Whole lots can't hold the hedges.** At ₹1 crore, 65% of Avellaneda–Lee's position-days are smaller than
   half a lot and drop out; at ₹5 crore still 47%.
 
-### 6. 24 settings, weekly rebalancing included: none beats cash after costs, in 2014-2019 or later
+### 6. 24 settings, weekly rebalancing included: the best clears cash but not the luck bar
 
-<a href="docs/img/search.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/search.png"><img src="docs/img/search.gif" alt="Sharpe after futures costs of 24 settings on 2014-2019, all between −2.3 and −0.15, against a luck bar of 1.17" width="720"></picture></a>
+<a href="docs/img/search.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/search.png"><img src="docs/img/search.gif" alt="Sharpe after futures costs of 24 settings on 2014-2019, best 0.23, against a luck bar of 1.17" width="720"></picture></a>
 
-Since costs sank every book, the search adds the obvious fix, trading less. 24 settings on 2014-2019:
+Since costs sank most books, the search adds the obvious fix, trading less. 24 settings on 2014-2019:
 Avellaneda–Lee and residual reversal, with the noise band's shared moves or 15, a PCA window of 252 or 504
-days, rebalanced every day or only every 5 trading days (positions and hedges held in between), plus
-Avellaneda–Lee with wider bands (open at |s| above 2, close at 0). All after finding 5's costs at ₹1 crore and
-20% margin. The best is then held to the gate from the deflated-Sharpe work: its Sharpe must clear its own
-standard error × Φ⁻¹(0.95^(1/24)). The winner and the pass rule were [written down and pushed](runs/preregistration.md)
-before the later windows were read once.
+days (the 504-day settings start about a year later, once enough history exists), rebalanced every day or only
+every 5 trading days (positions and hedges held in between), plus Avellaneda–Lee with wider bands (open at |s|
+above 2, close at 0). All after finding 5's costs at ₹1 crore and 20% margin. The best is then held to the gate
+from the deflated-Sharpe work: its Sharpe must clear its own standard error × Φ⁻¹(0.95^(1/24)). The winner and
+the pass rule were [written down and pushed](runs/preregistration.md) before the later windows were read once.
 
-- **Nothing is positive after costs.** 0 of 24 settings beat cash on 2014-2019. Trading weekly helps (best
-  −0.15 against −0.39 daily) but not enough.
-- **The winner fails the gate.** Residual reversal, noise band, 252 days, weekly: Sharpe −0.15 against a luck
-  bar of 1.17.
-- **The later windows agree.** The winner's Sharpe after costs was −0.16 in 2020-2022 and −2.04 in 2023 – Nov
-  2025; 0 of 24 settings beat cash in either.
+- **3 of 24 settings beat cash on 2014-2019.** The best weekly setting reached a Sharpe of 0.23, the best daily
+  one 0.04 (not tested for significance).
+- **The winner fails the gate.** Residual reversal, noise band, 252 days, weekly: Sharpe 0.23 against a luck bar
+  of 1.17. By the rule fixed in advance the strategy fails, whatever the later windows show.
+- **The later windows were read with the cost code before this review's fixes.** That code charged today's 0.05%
+  STT on every date and counted orders on expiry days twice, so it overstates costs. With it, the winner's
+  Sharpe was −0.16 in 2020-2022 and −2.04 in 2023 – Nov 2025, and 0 of 24 settings beat cash in either
+  (2023-2025 had also been viewed in earlier work for other questions).
 - **Avellaneda–Lee didn't beat the baseline.** Its best setting (15 factors, weekly) against the best reversal:
-  Sharpe 0.43 lower (z −0.9).
+  Sharpe 0.41 lower (z −0.9).
 
-### 7. What to use: the PCA residual is real but small; at retail futures costs it is a risk tool, not a strategy
+### 7. What to use: the PCA residual is real but small; at retail futures costs it does not clear the luck bar
 
-<a href="docs/img/verdict.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/verdict.png"><img src="docs/img/verdict.gif" alt="A year on ₹1 crore at 20% margin for residual reversal with the noise band: +37.2% before costs, −16.1% charges, −22.8% slippage, −10.1% rolls, −11.8% after costs" width="720"></picture></a>
+<a href="docs/img/verdict.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/verdict.png"><img src="docs/img/verdict.gif" alt="A year on ₹1 crore at 20% margin for residual reversal with the noise band: +37.2% before costs, −7.0% charges, −22.8% slippage, −6.3% rolls, +1.2% after costs" width="720"></picture></a>
 
 `psa report verdict` puts the saved results of findings 3-6 side by side (nothing recomputed) and splits a
 year's return on capital for the book that did best before costs.
 
 - **The signal is real but small.** −s predicts the next 5 days' residual at a rank correlation of 0.0172
   (noise band) and 0.0203 (15 factors).
-- **Costs take more than it earns.** The best book makes +37.2% a year on ₹1 crore at 20% margin before
-  costs; charges take 16.1%, slippage 22.8% and rolls 10.1%, leaving −11.8%.
-- **It needs near-zero slippage.** Its after-cost Sharpe is 0.56 with no slippage, 0.18 at 0.02% and −0.39 at
+- **Costs take almost all of it.** The best book makes +37.2% a year on ₹1 crore at 20% margin before costs;
+  charges take 7.0%, slippage 22.8% and rolls 6.3%, leaving +1.2% over cash.
+- **It lives or dies on slippage.** Its after-cost Sharpe is 0.95 with no slippage, 0.59 at 0.02% and 0.04 at
   0.05% a side.
-- **It fails the pre-registered test.** The winner of 24 settings: Sharpe −0.15 against a luck bar of 1.17; then
-  −0.16 (2020-2022) and −2.04 (2023 – Nov 2025), with 0 of 24 settings beating cash in either window.
+- **It fails the pre-registered test.** The winner of 24 settings: Sharpe 0.23 against a luck bar of 1.17.
 
 | Situation | Do | Don't |
 |---|---|---|
-| Measuring a portfolio's market and sector exposure | Use the rolling PCA: the first shared move is the market (correlation 0.997 with the basket, finding 2) | Count stock names as diversification |
+| Seeing how much of a book is just the market | Use the rolling PCA: the first shared move tracks the equal-weight basket at 0.997 (finding 2) | Count stock names as diversification |
 | Choosing how many shared moves | Take the noise band (3-5) as a floor; 15 still removed more variance out of sample (finding 2) | Trust the band as the true count |
 | Mean-reversion speed from 60 days | Treat it as unknown (a random walk passes the speed filter 72% of the time, finding 3) | Filter stocks on it |
-| PCA stat arb with stock futures at retail costs | Don't run it: 0 of 24 settings beat cash after costs in any period (findings 5-6) | Add capital or leverage hoping costs shrink (finding 5) |
-| Wanting to try it anyway | Paper-trade only, with real fills to measure slippage; it needs about 0.02% a side or less | Judge it on a before-cost Sharpe of 1.2 (finding 4) |
+| PCA stat arb with stock futures at retail costs | Don't trade it: the best of 24 settings earns a Sharpe of 0.23, far below the luck bar (findings 5-6) | Add capital or leverage hoping costs shrink (finding 5) |
+| Wanting to try it anyway | Paper-trade with real fills to measure slippage; it needs well under 0.05% a side | Judge it on a before-cost Sharpe of 1.2 (finding 4) |
 
 ## Quick start
 

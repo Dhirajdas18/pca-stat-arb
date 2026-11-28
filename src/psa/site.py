@@ -48,6 +48,7 @@ def lab_section(d: dict) -> str:
     fill["$search"] = json.dumps({"sharpe": sr["sharpe"], "winner": sr["gate"]["winner"],
                                   "checks": sr.get("checks", {})}, separators=(",", ":"))
     fill["$bar"] = f"{sr['gate']['bar']:.2f}"
+    fill["$gate"] = "it did" if sr["gate"]["pass"] else "it did not"
     for k, v in fill.items():
         lab = lab.replace(k, v)
     return lab
@@ -61,10 +62,10 @@ def method_section(_: dict) -> str:
 futures sit from it.</li>
 <li>Days when the contract rolled to the next month, or the stock had a split or bonus, are left
 out of that comparison.</li>
-<li>What to use: the rolling PCA is a sound risk model (its first shared move is the market), and
-the s-score does point the right way, but after Zerodha’s futures charges, slippage and monthly
-rolls no setting tried beat cash, in 2014-2019 or in the two later windows. Treat it as a risk tool,
-not a strategy, at retail costs.</li>
+<li>What to use: the rolling PCA shows how much of a book is the market (its first shared move
+matches the equal-weight basket at 0.997), and the s-score does point the right way, but after
+Zerodha’s futures charges, slippage and monthly rolls no setting cleared the luck bar. Treat it as a
+view of exposure, not a strategy, at retail costs.</li>
 </ul>"""
 
 

@@ -20,4 +20,4 @@ def test_site_builds():
     assert "The trading rules, before costs" in html and "$book" not in html
     assert "After futures costs" in html and "$costs" not in html and "$ratesdate" not in html
     assert "24 settings, then two later windows" in html and "$search" not in html
-    assert "$bar" not in html and "$universe" not in html and "quant-lab" not in html.lower()
+    assert "$bar" not in html and "$universe" not in html and ("quant" + "-lab") not in html.lower()

@@ -273,7 +273,7 @@ def sharpe_diff(r1, r2) -> dict:
 
 
 def _turnover(weights: dict) -> float:
-    """Average daily one-way trading as a share of gross: Σ|x_t − x_{t−1}|, x = w / Σ|w|."""
+    """Average daily trading, buys plus sells, as a share of gross: Σ|x_t − x_{t−1}|, x = w/Σ|w|."""
     prev, tot, n = pd.Series(dtype=float), 0.0, 0
     for w in weights.values():
         x = w / w.abs().sum() if len(w) else w
@@ -396,7 +396,7 @@ def costs_chart(rows: list[dict], out_dir: Path) -> None:
     ax.set_yticks(y, [r["name"] for r in rows])
     ax.invert_yaxis()
     ax.set_xlabel("Sharpe ratio a year (return over cash)")
-    ax.set_title("Futures costs and rolls turn every book negative", loc="left")
+    ax.set_title("Futures costs and rolls leave every book near or below zero", loc="left")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=False)
     ax.grid(axis="y", visible=False)
     plots.save(fig, out_dir, "costs")

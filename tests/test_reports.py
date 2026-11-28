@@ -126,3 +126,13 @@ def test_report_verdict_reads_saved_results(tmp_path, monkeypatch):
     out = r.report_verdict(tmp_path)
     assert any("waterfall" in k for k in out)
     assert (tmp_path / "verdict.png").exists()
+
+
+def test_run_checks_reads_each_window_to_its_end(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(r, "CHECK", tmp_path / "check.json")
+    monkeypatch.setattr(r, "_panel", lambda end: seen.append(end) or fake_panel())
+    two = pd.Series([0.0, 0.01], index=pd.bdate_range("2020-01-01", periods=2))
+    monkeypatch.setattr(r, "_net_variants", lambda *a: {"v": two})
+    r.run_checks()
+    assert set(seen) == {"2022-12-31", "2025-11-26"}

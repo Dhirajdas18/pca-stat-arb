@@ -2,7 +2,6 @@
 <p class="note">How to read it: the number of stocks with a near-month future on each trading day,
 2014-2019. Only these can be shorted overnight, so only these can enter the book.</p>
 <div id="u-chart" class="sim-chart short" role="img" aria-label="Number of F&amp;O stocks each day, 2014 to 2019"></div>
-<div class="table-scroll"><table class="data compact" id="u-table"><tbody></tbody></table></div>
 <script>
 (() => {
   const U = $universe, css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -76,7 +75,7 @@ the leftover did over the next 5 days, by today’s score, before any costs. Hov
 })();
 </script>
 <h3 id="book">The trading rules, before costs</h3>
-<p class="note">How to read it: each line is a book that trades every day, 2014-2019, with each stock hedged
+<p class="note">How to read it: each line is a book decided every day, 2014-2019 (the reversal re-ranks every 5 days), with each stock hedged
 by its shared moves so the book barely moves with the market. Returns are per rupee of total position
 (longs plus shorts), before any costs. Avellaneda–Lee trades when the s-score passes ±1.25; the reversal
 baseline buys the 10% of stocks whose leftover fell most in the last 5 days and shorts the 10% that rose most.</p>
@@ -125,7 +124,9 @@ Costs are shown as a share of capital a year.</p>
 <h3 id="search">24 settings, then two later windows</h3>
 <p class="note">How to read it: every setting tried on 2014-2019 after futures costs (₹1 crore, 20% margin),
 then the same settings on 2020-2022 and 2023-Nov 2025, read once after the winner and the pass rule were
-written down. Sharpe a year, over cash. The winner had to clear a luck bar of $bar first; it did not.</p>
+written down. Sharpe a year, over cash. The winner had to clear a luck bar of $bar first: $gate. The two later
+columns were computed with the cost code before the final review’s fixes (today’s 0.05% STT on every date,
+expiry-day orders counted twice), so they overstate costs.</p>
 <div class="table-scroll"><table class="data" id="s-table">
 <thead><tr><th scope="col">Setting</th><th scope="col">2014-2019</th><th scope="col">2020-2022</th><th scope="col">2023-2025</th></tr></thead>
 <tbody></tbody></table></div>
