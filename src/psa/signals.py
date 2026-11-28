@@ -13,39 +13,48 @@ OU_DAYS = 60
 FWD = 5
 
 
+def day_model(vals: np.ndarray, i: int, fno_row: np.ndarray, k,
+              pca_days: int = PCA_DAYS) -> dict | None:
+    """The model at day i from rows ≤ i: stocks used (`cols`, bool), eigenportfolio weights `W`
+    (stocks × k), 60-day regression coefficients `coef` (intercept row first), cumulative residuals
+    `cum` (60 × stocks). None when too few stocks or too little history."""
+    if i < pca_days - 1:
+        return None
+    win = vals[i - pca_days + 1:i + 1]
+    last = win[-OU_DAYS:]
+    cols = fno_row & (np.isnan(win).mean(axis=0) <= 0.05) & ~np.isnan(last).any(axis=0)
+    if cols.sum() < 10:
+        return None
+    ev, vecs, sd = pca.eigen(np.nan_to_num(win[:, cols]))
+    kk = pca.n_noise(ev, pca_days) if k == "noise" else k
+    w = pca.weights(vecs, sd, kk)
+    r60 = last[:, cols]
+    x = np.column_stack([np.ones(OU_DAYS), r60 @ w])
+    coef, *_ = np.linalg.lstsq(x, r60, rcond=None)
+    return {"cols": cols, "W": w, "coef": coef, "cum": np.cumsum(r60 - x @ coef, axis=0)}
+
+
 def daily_scores(ret: pd.DataFrame, fno: pd.DataFrame, k, start, end,
                  pca_days: int = PCA_DAYS) -> pd.DataFrame:
     """One row per (date, symbol) scored: `s`, `kappa`, `fwd5` (sum of residual returns over
     t+1..t+5 with t's weights and betas; NaN if a return is missing). `k`: count or "noise"."""
     idx = ret.index
     vals = ret.to_numpy()
+    f = fno.to_numpy()
     rows = []
     for t in idx[(idx >= pd.Timestamp(start)) & (idx <= pd.Timestamp(end))]:
         i = idx.get_loc(t)
-        if i < pca_days - 1:
+        mdl = day_model(vals, i, f[i], k, pca_days)
+        if mdl is None:
             continue
-        win = vals[i - pca_days + 1:i + 1]
-        last = win[-OU_DAYS:]
-        cols = fno.loc[t].to_numpy() & (np.isnan(win).mean(axis=0) <= 0.05) & ~np.isnan(last).any(0)
-        if cols.sum() < 10:
-            continue
-        w_in = np.nan_to_num(win[:, cols])
-        ev, vecs, sd = pca.eigen(w_in)
-        kk = pca.n_noise(ev, pca_days) if k == "noise" else k
-        w = pca.weights(vecs, sd, kk)
-        r60 = last[:, cols]
-        f60 = r60 @ w
-        x = np.column_stack([np.ones(OU_DAYS), f60])
-        coef, *_ = np.linalg.lstsq(x, r60, rcond=None)
-        cum = np.cumsum(r60 - x @ coef, axis=0)
+        cols, cum = mdl["cols"], mdl["cum"]
         fit = fit_ou(cum)
-        s = s_score(fit, cum[-1])
         fwd = vals[i + 1:i + 1 + FWD][:, cols]
         if len(fwd) == FWD:
-            res = fwd - np.nan_to_num(fwd) @ w @ coef[1:]
-            fwd5 = res.sum(axis=0)  # NaN if any day is missing
+            fwd5 = (fwd - np.nan_to_num(fwd) @ mdl["W"] @ mdl["coef"][1:]).sum(axis=0)
         else:
             fwd5 = np.full(cols.sum(), np.nan)
-        rows.append(pd.DataFrame({"date": t, "symbol": ret.columns[cols], "s": s,
-                                  "kappa": fit["kappa"], "fwd5": fwd5}))
+        rows.append(pd.DataFrame({"date": t, "symbol": ret.columns[cols],
+                                  "s": s_score(fit, cum[-1]), "kappa": fit["kappa"],
+                                  "fwd5": fwd5}))
     return pd.concat(rows).set_index(["date", "symbol"])
