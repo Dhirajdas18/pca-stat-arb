@@ -122,3 +122,18 @@ Costs are shown as a share of capital a year.</p>
     `<tr><td>${r.name}</td><td>${r.gross_sharpe.toFixed(2)}</td><td>${(100 * r.annual).toFixed(1)}%</td><td>${r.sharpe.toFixed(2)}</td><td>${(100 * r.split.charges).toFixed(1)}%</td><td>${(100 * r.split.slippage).toFixed(1)}%</td><td>${(100 * r.split.rolls).toFixed(1)}%</td><td>${C.grids[r.name]["slippage 0.00%"][1].toFixed(2)}</td></tr>`).join("");
 })();
 </script>
+<h3 id="search">24 settings, then two later windows</h3>
+<p class="note">How to read it: every setting tried on 2014-2019 after futures costs (₹1 crore, 20% margin),
+then the same settings on 2020-2022 and 2023-Nov 2025, read once after the winner and the pass rule were
+written down. Sharpe a year, over cash. The winner had to clear a luck bar of $bar first; it did not.</p>
+<div class="table-scroll"><table class="data" id="s-table">
+<thead><tr><th scope="col">Setting</th><th scope="col">2014-2019</th><th scope="col">2020-2022</th><th scope="col">2023-2025</th></tr></thead>
+<tbody></tbody></table></div>
+<script>
+(() => {
+  const S = $search, labels = Object.keys(S.checks || {});
+  const names = Object.keys(S.sharpe).sort((a, b) => S.sharpe[b] - S.sharpe[a]);
+  document.querySelector("#s-table tbody").innerHTML = names.map((n) =>
+    `<tr${n === S.winner ? ' class="pick"' : ""}><td>${n}</td><td>${S.sharpe[n].toFixed(2)}</td>${labels.map((l) => `<td>${S.checks[l][n].sharpe.toFixed(2)}</td>`).join("")}</tr>`).join("");
+})();
+</script>

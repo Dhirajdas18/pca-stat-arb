@@ -18,7 +18,7 @@ what the strategy can trade and how each piece is built.
 - [x] Mean-reversion fits and s-scores, tested on data with a known answer
 - [x] The trading rules against a simple residual-reversal baseline, before costs
 - [x] Futures costs, rolls, margin and the capital whole lots need
-- [ ] A small settings search, the deflated Sharpe check and two once-only checks on later years
+- [x] A small settings search, the deflated Sharpe check and two once-only checks on later years
 - [ ] What to use
 
 ## Findings
@@ -122,11 +122,32 @@ the cash rate, with the futures cash leg on any net long or short. Whole lots ar
 - **Whole lots can't hold the hedges.** At ₹1 crore, 65% of Avellaneda–Lee's position-days are smaller than
   half a lot and drop out; at ₹5 crore still 47%.
 
+### 6. 24 settings, weekly rebalancing included: none beats cash after costs, in 2014-2019 or later
+
+<a href="docs/img/search.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/search.png"><img src="docs/img/search.gif" alt="Sharpe after futures costs of 24 settings on 2014-2019, all between −2.3 and −0.15, against a luck bar of 1.17" width="720"></picture></a>
+
+Since costs sank every book, the search adds the obvious fix, trading less. 24 settings on 2014-2019:
+Avellaneda–Lee and residual reversal, with the noise band's shared moves or 15, a PCA window of 252 or 504
+days, rebalanced every day or only every 5 trading days (positions and hedges held in between), plus
+Avellaneda–Lee with wider bands (open at |s| above 2, close at 0). All after finding 5's costs at ₹1 crore and
+20% margin. The best is then held to the gate from the deflated-Sharpe work: its Sharpe must clear its own
+standard error × Φ⁻¹(0.95^(1/24)). The winner and the pass rule were [written down and pushed](runs/preregistration.md)
+before the later windows were read once.
+
+- **Nothing is positive after costs.** 0 of 24 settings beat cash on 2014-2019. Trading weekly helps (best
+  −0.15 against −0.39 daily) but not enough.
+- **The winner fails the gate.** Residual reversal, noise band, 252 days, weekly: Sharpe −0.15 against a luck
+  bar of 1.17.
+- **The later windows agree.** The winner's Sharpe after costs was −0.16 in 2020-2022 and −2.04 in 2023 – Nov
+  2025; 0 of 24 settings beat cash in either.
+- **Avellaneda–Lee didn't beat the baseline.** Its best setting (15 factors, weekly) against the best reversal:
+  Sharpe 0.43 lower (z −0.9).
+
 ## Quick start
 
 ```bash
 uv sync
-PSA_LAKE_DIR=/path/to/lake uv run psa report universe   # topics: universe, pca, ou, book, costs
+PSA_LAKE_DIR=/path/to/lake uv run psa report universe   # topics: universe, pca, ou, book, costs, search
 uv run python scripts/build_site.py                    # site/index.html from docs/data
 uv run pytest
 ```
@@ -146,7 +167,7 @@ and nothing after 26 Nov 2025 is read from it. Tests run on hand-made cases.
 - `src/psa/costs.py`: Zerodha futures charges, slippage, rolls and the cash leg on margin capital.
 - `src/psa/reports.py`, `plots.py`, `site.py`: report numbers and charts, chart style, the lab page.
 - Conventions: settings are chosen on 2014-2019 (2013 only as lookback) and checked once on 2020-2022 and
-  2023 – Nov 2025; annual figures by calendar time.
+  2023 – Nov 2025 (`runs/check.json`; `psa report check` refuses to run again); annual figures by calendar time.
 - Data: NSE daily bhavcopy archive (stocks and stock futures), local only.
 - Charts: every chart is a PNG plus an animated GIF made by `psa report`.
 

@@ -11,7 +11,8 @@ def main() -> None:
          "pca": json.loads(Path("docs/data/pca.json").read_text()),
          "ou": json.loads(Path("docs/data/ou.json").read_text()),
          "book": json.loads(Path("docs/data/book.json").read_text()),
-         "costs": json.loads(Path("docs/data/costs.json").read_text())}
+         "costs": json.loads(Path("docs/data/costs.json").read_text()),
+         "search": json.loads(Path("docs/data/search.json").read_text())}
     out = Path("site/index.html")
     out.parent.mkdir(exist_ok=True)
     out.write_text(build_html(d), encoding="utf-8")

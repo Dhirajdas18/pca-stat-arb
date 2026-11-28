@@ -44,6 +44,10 @@ def lab_section(d: dict) -> str:
     c = d["costs"]
     fill["$costs"] = json.dumps({"rows": c["rows"], "grids": c["grids"]}, separators=(",", ":"))
     fill["$ratesdate"] = c["rates_date"]
+    sr = d["search"]
+    fill["$search"] = json.dumps({"sharpe": sr["sharpe"], "winner": sr["gate"]["winner"],
+                                  "checks": sr.get("checks", {})}, separators=(",", ":"))
+    fill["$bar"] = f"{sr['gate']['bar']:.2f}"
     for k, v in fill.items():
         lab = lab.replace(k, v)
     return lab
