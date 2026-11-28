@@ -97,8 +97,7 @@ from day t+1, and are measured per rupee of total position (longs plus shorts), 
   factors 0.69. Paired against it, Avellaneda–Lee's Sharpe is 0.07 lower (z −0.2) and 0.51 higher (z +1.1):
   no clear edge for the extra machinery.
 - **The books are market-neutral.** Beta to the F&O basket between 0.003 and 0.031.
-- **They trade a lot.** 28% to 43% of the gross book changes hands every day, mostly from re-fitting the
-  hedges; costs come next.
+- **They trade a lot.** 28% to 43% of the gross book changes hands every day; costs come next.
 
 ## Quick start
 
