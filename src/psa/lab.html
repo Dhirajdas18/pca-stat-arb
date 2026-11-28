@@ -1,0 +1,30 @@
+<h3 id="universe">The F&amp;O list each day</h3>
+<p class="note">How to read it: the number of stocks with a near-month future on each trading day,
+2014-2019. Only these can be shorted overnight, so only these can enter the book.</p>
+<div id="u-chart" class="sim-chart short" role="img" aria-label="Number of F&amp;O stocks each day, 2014 to 2019"></div>
+<div class="table-scroll"><table class="data compact" id="u-table"><tbody></tbody></table></div>
+<script>
+(() => {
+  const U = $universe, css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  function draw() {
+    const x = Object.keys(U.count), y = Object.values(U.count);
+    Plotly.react("u-chart", [{ x, y, mode: "lines", line: { color: css("--accent"), width: 2 },
+      hovertemplate: "%{x}: %{y} stocks<extra></extra>" }], {
+      margin: { l: 48, r: 16, t: 8, b: 32 }, paper_bgcolor: css("--surface"), plot_bgcolor: css("--surface"),
+      font: { color: css("--text-2"), size: 12 }, showlegend: false,
+      xaxis: { gridcolor: css("--grid") }, yaxis: { title: "Stocks", gridcolor: css("--grid") },
+    }, { displaylogo: false, responsive: true });
+  }
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+  draw();
+})();
+</script>
+<h3 id="tracking">Futures against the stock</h3>
+<p class="note">How to read it: real near-month futures returns compared with the same stock’s return, on
+days without a roll or a split. A close match means a futures leg can be modelled from the stock.</p>
+<div class="table-scroll"><table class="data compact" style="min-width:0"><tbody>
+<tr><td style="white-space:normal">Stock-days compared</td><td>$days</td></tr>
+<tr><td style="white-space:normal">Correlation of daily returns</td><td>$corr</td></tr>
+<tr><td style="white-space:normal">Futures minus stock, a year (real / modelled)</td><td>$diff / $model</td></tr>
+<tr><td style="white-space:normal">Daily gap, standard deviation (stock’s own)</td><td>$gapsd ($stocksd)</td></tr>
+</tbody></table></div>
