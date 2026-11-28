@@ -16,7 +16,7 @@ what the strategy can trade and how each piece is built.
 - [x] The F&O list each day and futures returns checked against the stock
 - [x] Rolling PCA: how many shared moves to keep, and what is left of each stock
 - [x] Mean-reversion fits and s-scores, tested on data with a known answer
-- [ ] The trading rules against a simple residual-reversal baseline, before costs
+- [x] The trading rules against a simple residual-reversal baseline, before costs
 - [ ] Futures costs, rolls, margin and the capital whole lots need
 - [ ] A small settings search, the deflated Sharpe check and two once-only checks on later years
 - [ ] What to use
@@ -80,11 +80,31 @@ separate test fits the same model to 500 made-up 60-day paths whose speed is kno
 - **But the move is small.** Over the next 5 days, stocks below −1.25 gained +0.10% (noise band) and +0.14% (15
   factors); those above 1.25 lost 0.07% and 0.13%. That is before any trading cost.
 
+### 4. Before costs Avellaneda–Lee earns a Sharpe of about 1.2, no better than a one-line baseline, and trades a third of the book a day
+
+<a href="docs/img/book.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/book.png"><img src="docs/img/book.gif" alt="Cumulative return per rupee of gross position of four factor-hedged books before costs, 2014-2019: residual reversal with the noise-band count highest, then Avellaneda-Lee with the noise band and with 15 factors, residual reversal with 15 lowest" width="720"></picture></a>
+
+Two rules run as daily books on 2014-2019, each with the noise band's count of shared moves and with 15. Avellaneda–Lee:
+open a long when the s-score falls below −1.25 and close it above −0.5; open a short above +1.25 and close it
+below +0.75; close anything no longer scored. The baseline: every 5 trading days, buy the 10% of stocks whose
+leftover moved down most over the last 5 days and short the 10% that moved up most. Each stock position is
+hedged with its factor betas, so the book holds only the leftover. Decisions use day t's close, returns run
+from day t+1, and are measured per rupee of total position (longs plus shorts), before any costs.
+
+- **Avellaneda–Lee: Sharpe 1.16 and 1.20.** 5.12% and 4.24% a year per rupee of gross, worst fall 7.6% and
+  4.4%, about 32 longs and 28 shorts on a typical day.
+- **The baseline does as well.** Residual reversal with the noise band: Sharpe 1.22, 7.43% a year; with 15
+  factors 0.69. Paired against it, Avellaneda–Lee's Sharpe is 0.07 lower (z −0.2) and 0.51 higher (z +1.1):
+  no clear edge for the extra machinery.
+- **The books are market-neutral.** Beta to the F&O basket between 0.003 and 0.031.
+- **They trade a lot.** 28% to 43% of the gross book changes hands every day, mostly from re-fitting the
+  hedges; costs come next.
+
 ## Quick start
 
 ```bash
 uv sync
-PSA_LAKE_DIR=/path/to/lake uv run psa report universe   # topics: universe, pca, ou
+PSA_LAKE_DIR=/path/to/lake uv run psa report universe   # topics: universe, pca, ou, book
 uv run python scripts/build_site.py                    # site/index.html from docs/data
 uv run pytest
 ```
@@ -100,6 +120,7 @@ and nothing after 26 Nov 2025 is read from it. Tests run on hand-made cases.
 - `src/psa/pca.py`: correlation PCA, noise-band count, eigenportfolios, betas and residuals.
 - `src/psa/ou.py`, `signals.py`: the AR(1)/OU fit, the s-score, and the daily scores with a
   five-day forward check.
+- `src/psa/book.py`: the Avellaneda–Lee and residual-reversal books, factor-hedged, before costs.
 - `src/psa/reports.py`, `plots.py`, `site.py`: report numbers and charts, chart style, the lab page.
 - Conventions: settings are chosen on 2014-2019 (2013 only as lookback) and checked once on 2020-2022 and
   2023 – Nov 2025; annual figures by calendar time.

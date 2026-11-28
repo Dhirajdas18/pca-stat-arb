@@ -34,6 +34,13 @@ def lab_section(d: dict) -> str:
     lake = d["ou"]["lake"]
     fill["$ou"] = json.dumps({k: {"bucket_fwd5": v["bucket_fwd5"]} for k, v in lake.items()},
                              separators=(",", ":"))
+    def thin(r: dict) -> dict:  # every 5th day is plenty for a 6-year line
+        cum = dict(list(r["cum"].items())[::5])
+        out = {k: (round(v, 5) if isinstance(v, float) else v) for k, v in r.items()}
+        return out | {"cum": cum}
+
+    fill["$book"] = json.dumps({k: {r: thin(v[r]) for r in ("al", "reversal")}
+                               for k, v in d["book"]["books"].items()}, separators=(",", ":"))
     for k, v in fill.items():
         lab = lab.replace(k, v)
     return lab

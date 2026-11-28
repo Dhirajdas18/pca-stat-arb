@@ -75,3 +75,35 @@ the leftover did over the next 5 days, by today’s score, before any costs. Hov
   draw();
 })();
 </script>
+<h3 id="book">The trading rules, before costs</h3>
+<p class="note">How to read it: each line is a book that trades every day, 2014-2019, with each stock hedged
+by its shared moves so the book barely moves with the market. Returns are per rupee of total position
+(longs plus shorts), before any costs. Avellaneda–Lee trades when the s-score passes ±1.25; the reversal
+baseline buys the 10% of stocks whose leftover fell most in the last 5 days and shorts the 10% that rose most.</p>
+<div id="b-chart" class="sim-chart" role="img" aria-label="Cumulative return of four books before costs"></div>
+<div class="table-scroll"><table class="data" id="b-table">
+<thead><tr><th scope="col">Book</th><th scope="col">A year</th><th scope="col">Sharpe</th><th scope="col">Worst fall</th><th scope="col">Daily turnover</th><th scope="col">Beta</th></tr></thead>
+<tbody></tbody></table></div>
+<script>
+(() => {
+  const B = $book, css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const names = { al: "Avellaneda–Lee", reversal: "residual reversal" };
+  const cols = ["--accent", "--accent-2", "--green", "--violet"];
+  const rows = [];
+  Object.entries(B).forEach(([k, b]) => ["al", "reversal"].forEach((r) => rows.push([`${names[r]}, k = ${k}`, b[r]])));
+  document.querySelector("#b-table tbody").innerHTML = rows.map(([n, r]) =>
+    `<tr><td>${n}</td><td>${(100 * r.annual).toFixed(2)}%</td><td>${r.sharpe.toFixed(2)}</td><td>${(100 * r.max_dd).toFixed(1)}%</td><td>${(100 * r.turnover).toFixed(0)}%</td><td>${r.beta.toFixed(3)}</td></tr>`).join("");
+  function draw() {
+    const tr = rows.map(([n, r], j) => ({ x: Object.keys(r.cum), y: Object.values(r.cum).map((v) => 100 * v),
+      mode: "lines", name: n, line: { color: css(cols[j]), width: 2 },
+      hovertemplate: `${n}<br>%{x}: %{y:.1f}%<extra></extra>` }));
+    Plotly.react("b-chart", tr, {
+      margin: { l: 48, r: 16, t: 8, b: 32 }, paper_bgcolor: css("--surface"), plot_bgcolor: css("--surface"),
+      font: { color: css("--text-2"), size: 12 }, legend: { orientation: "h", y: -0.15 },
+      xaxis: { gridcolor: css("--grid") }, yaxis: { title: "Cumulative (%)", gridcolor: css("--grid") },
+    }, { displaylogo: false, responsive: true });
+  }
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+  draw();
+})();
+</script>

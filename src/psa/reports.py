@@ -252,4 +252,98 @@ def report_ou(out_dir: Path, paths: int = 500) -> dict:
     return out
 
 
-REPORTS = {"universe": report_universe, "pca": report_pca, "ou": report_ou}
+RULE_NAMES = {"al": "Avellaneda–Lee", "reversal": "residual reversal"}
+
+
+def annualise(x: float, index: pd.DatetimeIndex) -> float:
+    """Scale a per-day Sharpe to a year: × √(days per calendar year in `index`)."""
+    years = (index[-1] - index[0]).days / 365.25
+    return x * np.sqrt(len(index) / years)
+
+
+def sharpe_diff(r1, r2) -> dict:
+    """Paired comparison of two daily return series over the same days: Sharpe gap (daily) with
+    Jobson-Korkie's z, Memmel's correction (as in the backtest-engine work)."""
+    r1, r2 = np.asarray(r1, float), np.asarray(r2, float)
+    s1, s2 = r1.mean() / r1.std(ddof=1), r2.mean() / r2.std(ddof=1)
+    rho = float(np.corrcoef(r1, r2)[0, 1]) if np.std(r1 - r2) > 0 else 1.0
+    var = (2 - 2 * rho + 0.5 * (s1**2 + s2**2 - 2 * s1 * s2 * rho**2)) / len(r1)
+    return {"sr_gap": float(s1 - s2), "z": float((s1 - s2) / np.sqrt(var)) if var > 0 else 0.0,
+            "corr": rho}
+
+
+def _turnover(weights: dict) -> float:
+    """Average daily one-way trading as a share of gross: Σ|x_t − x_{t−1}|, x = w / Σ|w|."""
+    prev, tot, n = pd.Series(dtype=float), 0.0, 0
+    for w in weights.values():
+        x = w / w.abs().sum() if len(w) else w
+        tot += x.sub(prev, fill_value=0).abs().sum()
+        prev, n = x, n + 1
+    return tot / n
+
+
+def book_chart(books: dict, out_dir: Path) -> None:
+    fig, ax = plt.subplots(figsize=(12, 4.6))
+    j = 0
+    for k, b in books.items():
+        for rule in ("al", "reversal"):
+            c = pd.Series(b[rule]["cum"])
+            c.index = pd.to_datetime(c.index)
+            ax.plot(c.index, 100 * c.to_numpy(), color=plots.SERIES[j], lw=2)
+            plots.label_line_end(ax, c.index[-1], 100 * c.iloc[-1], f"{RULE_NAMES[rule]}, k = {k}",
+                                 plots.SERIES[j])
+            j += 1
+    ax.axhline(0, color=plots.TEXT, lw=1)
+    ax.set_ylabel("Cumulative return per ₹ of gross (%)")
+    ax.set_title("Factor-hedged books before costs, 2014-2019", loc="left")
+    ticks = pd.to_datetime([f"{y}-01-01" for y in range(2014, 2021)])
+    ax.set_xticks(ticks, [str(t.year) for t in ticks])
+    ax.set_xlim(right=ax.get_xlim()[1] + 500)  # room for the line labels
+    ax.grid(axis="x", visible=False)
+    plots.save(fig, out_dir, "book")
+
+
+def report_book(out_dir: Path) -> dict:
+    """A–L's s-score rules and the residual-reversal baseline as daily factor-hedged books,
+    2014-2019, before costs: return per ₹ of gross, Sharpe, drawdown, positions, turnover, market
+    neutrality."""
+    from psa.book import run
+
+    ret, u = _returns()
+    basket = ret.where(u).mean(axis=1).shift(-1)  # next day's F&O equal-weight return
+    end = ret.index[ret.index <= pd.Timestamp(PICK_END)][-2]
+    books, out = {}, {}
+    for kk in OU_KS:
+        o = run(ret, u, kk, SIGNAL_START, end)
+        books[str(kk)] = {}
+        for rule in ("al", "reversal"):
+            d = o[rule]
+            x = d["ret"]
+            ann = annualise(1.0, x.index)
+            cum = (1 + x).cumprod() - 1
+            dd = float(((1 + cum) / (1 + cum).cummax() - 1).min())
+            b = basket.reindex(x.index)
+            beta = float(np.cov(x, b, ddof=1)[0, 1] / b.var())
+            res = {"annual": float(x.mean() * ann**2), "sharpe": float(x.mean() / x.std() * ann),
+                   "max_dd": dd, "n_long": float(d["n_long"].mean()),
+                   "n_short": float(d["n_short"].mean()), "turnover": _turnover(o["weights"][rule]),
+                   "corr": float(x.corr(b)), "beta": beta,
+                   "cum": {str(k.date()): float(v) for k, v in cum.items()}}
+            books[str(kk)][rule] = res
+            out[f"k = {kk}, {RULE_NAMES[rule]}: a year per ₹ gross; Sharpe; worst fall; longs / "
+                "shorts; daily turnover"] = (
+                f"{100 * res['annual']:+.2f}%; {res['sharpe']:.2f}; {100 * dd:.1f}%; "
+                f"{res['n_long']:.0f} / {res['n_short']:.0f}; {100 * res['turnover']:.0f}%")
+            out[f"k = {kk}, {RULE_NAMES[rule]}: correlation, beta with the F&O basket"] = (
+                f"{res['corr']:+.3f}, {beta:+.3f}")
+        p = sharpe_diff(o["al"]["ret"], o["reversal"]["ret"])
+        books[str(kk)]["paired"] = p
+        out[f"k = {kk}: A–L minus reversal, annual Sharpe gap (z); correlation"] = (
+            f"{p['sr_gap'] * annualise(1.0, o['al'].index):+.2f} ({p['z']:+.1f}); {p['corr']:.2f}")
+    book_chart(books, out_dir)
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / "book.json").write_text(json.dumps({"books": books}, indent=1))
+    return out
+
+
+REPORTS = {"universe": report_universe, "pca": report_pca, "ou": report_ou, "book": report_book}

@@ -60,3 +60,23 @@ def test_report_ou_runs(tmp_path, monkeypatch):
     d = json.loads((tmp_path / "ou.json").read_text())
     assert d["synthetic"] and d["lake"] and out
     assert (tmp_path / "ou.png").exists()
+
+
+def test_sharpe_diff_identical_is_zero():
+    x = np.random.default_rng(3).normal(0, 0.01, 500)
+    d = r.sharpe_diff(x, x)
+    assert d["z"] == 0.0 and d["sr_gap"] == 0.0
+
+
+def test_report_book_runs(tmp_path, monkeypatch):
+    idx = pd.bdate_range("2013-01-01", periods=340)
+    rng = np.random.default_rng(4)
+    cols = [f"S{j}" for j in range(30)]
+    ret = pd.DataFrame(rng.normal(0, 0.01, (340, 30)), index=idx, columns=cols)
+    monkeypatch.setattr(r, "DATA", tmp_path)
+    monkeypatch.setattr(r, "_returns", lambda: (ret, ret.notna()))
+    monkeypatch.setattr(r, "OU_KS", ("noise",))
+    out = r.report_book(tmp_path)
+    d = json.loads((tmp_path / "book.json").read_text())
+    assert "noise" in d["books"] and out
+    assert (tmp_path / "book.png").exists()
