@@ -136,3 +136,15 @@ def test_run_checks_reads_each_window_to_its_end(tmp_path, monkeypatch):
     monkeypatch.setattr(r, "_net_variants", lambda *a: {"v": two})
     r.run_checks()
     assert set(seen) == {"2022-12-31", "2025-11-26"}
+
+
+def test_recheck_writes_its_own_file_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(r, "CHECK", tmp_path / "check.json")
+    monkeypatch.setattr(r, "_panel", lambda end: fake_panel())
+    two = pd.Series([0.0, 0.01], index=pd.bdate_range("2020-01-01", periods=2))
+    monkeypatch.setattr(r, "_net_variants", lambda *a: {"v": two})
+    target = tmp_path / "check_corrected.json"
+    r.run_checks(target)
+    assert target.exists() and not (tmp_path / "check.json").exists()
+    with pytest.raises(FileExistsError):
+        r.run_checks(target)

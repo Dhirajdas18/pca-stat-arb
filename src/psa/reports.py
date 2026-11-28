@@ -474,6 +474,8 @@ def report_costs(out_dir: Path) -> dict:
 
 
 CHECK = Path(__file__).resolve().parents[2] / "runs" / "check.json"
+# the same windows recomputed once after the final review fixed two cost bugs (owner's decision)
+CHECK_CORRECTED = CHECK.with_name("check_corrected.json")
 WINDOWS = {"2020-2022": ("2020-01-01", "2022-12-31"),
            "2023 - Nov 2025": ("2023-01-01", "2025-11-26")}
 WIDE = (2.0, 0.0, 0.0)
@@ -533,12 +535,14 @@ def gate(nets: dict[str, pd.Series]) -> dict:
             "n": len(nets)}
 
 
-def run_checks() -> dict:
-    """Once only: every variant after costs in both later windows, into runs/check.json."""
+def run_checks(path: Path | None = None) -> dict:
+    """Once only: every variant after costs in both later windows, into runs/check.json
+    (or `path`)."""
     from psa.universe import fno, stock_returns, wide
 
-    if CHECK.exists():
-        raise FileExistsError(f"{CHECK} exists: the later windows are read once")
+    path = path or CHECK
+    if path.exists():
+        raise FileExistsError(f"{path} exists: the later windows are read once")
     res = {}
     for label, (a, b) in WINDOWS.items():
         w = wide(_panel(b))
@@ -548,8 +552,8 @@ def run_checks() -> dict:
         res[label] = {k: {"mean": float(v.mean()), "sharpe": float(annualise(v.mean() / v.std(),
                                                                                  v.index)),
                           "days": len(v)} for k, v in nets.items()}
-    CHECK.parent.mkdir(exist_ok=True)
-    CHECK.write_text(json.dumps(res, indent=1))
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(res, indent=1))
     return {k: f"{next(iter(v.values()))['days']} days" for k, v in res.items()}
 
 
@@ -594,9 +598,11 @@ def report_search(out_dir: Path) -> dict:
                f"{best_al} vs {best_rv}: {p['sr_gap'] * annualise(1.0, common):+.2f} "
                f"({p['z']:+.1f})")}
     res = {"sharpe": sr, "gate": g, "paired": p | {"al": best_al, "reversal": best_rv}}
-    if CHECK.exists():
-        chk = json.loads(CHECK.read_text())
+    src = CHECK_CORRECTED if CHECK_CORRECTED.exists() else CHECK
+    if src.exists():
+        chk = json.loads(src.read_text())
         res["checks"] = chk
+        res["checks_file"] = src.name
         for label, c in chk.items():
             w = c[g["winner"]]
             out[f"check {label}: winner beats cash; its Sharpe; settings positive"] = (
@@ -668,4 +674,5 @@ def report_verdict(out_dir: Path) -> dict:
 
 REPORTS = {"universe": report_universe, "pca": report_pca, "ou": report_ou, "book": report_book,
            "costs": report_costs, "search": report_search, "check": lambda _: run_checks(),
+           "recheck": lambda _: run_checks(CHECK_CORRECTED),
            "verdict": report_verdict}

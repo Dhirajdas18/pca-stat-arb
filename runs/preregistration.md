@@ -18,3 +18,11 @@ The winner passes the gate on 2014-2019 **and** earns more than cash after costs
 above 0) in each window: 2020-01-01 – 2022-12-31 and 2023-01-01 – 2025-11-26. The gate already failed, so the
 strategy fails this rule whatever the windows show. Reported anyway: the winner's Sharpe in each window and how
 many of the 24 settings beat cash there. 2023-2025 was viewed in earlier work for other questions (caveat).
+
+## Addendum, 28 Nov 2026 (after the final review)
+The final review found two cost bugs in the code used for `runs/check.json`: today's 0.05% futures STT was
+charged on every date (the rate was 0.01% until March 2023), and orders on expiry days were counted twice.
+Both are fixed. On 2014-2019 the winner is unchanged (residual reversal, noise band, 252 days, weekly), now at
+a Sharpe of 0.23 against a luck bar of 1.17, so it still fails the gate and the success rule above. With the
+owner's approval the two later windows are recomputed once with the corrected cost code into
+`runs/check_corrected.json`; `runs/check.json` is kept as it was. Nothing about the winner or the rule changes.
