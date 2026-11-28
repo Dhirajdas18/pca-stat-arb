@@ -19,7 +19,7 @@ what the strategy can trade and how each piece is built.
 - [x] The trading rules against a simple residual-reversal baseline, before costs
 - [x] Futures costs, rolls, margin and the capital whole lots need
 - [x] A small settings search, the deflated Sharpe check and two once-only checks on later years
-- [ ] What to use
+- [x] What to use: PCA as a risk model, not a futures stat-arb book at retail costs
 
 ## Findings
 
@@ -143,11 +143,35 @@ before the later windows were read once.
 - **Avellaneda–Lee didn't beat the baseline.** Its best setting (15 factors, weekly) against the best reversal:
   Sharpe 0.43 lower (z −0.9).
 
+### 7. What to use: the PCA residual is real but small; at retail futures costs it is a risk tool, not a strategy
+
+<a href="docs/img/verdict.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/verdict.png"><img src="docs/img/verdict.gif" alt="A year on ₹1 crore at 20% margin for residual reversal with the noise band: +37.2% before costs, −16.1% charges, −22.8% slippage, −10.1% rolls, −11.8% after costs" width="720"></picture></a>
+
+`psa report verdict` puts the saved results of findings 3-6 side by side (nothing recomputed) and splits a
+year's return on capital for the book that did best before costs.
+
+- **The signal is real but small.** −s predicts the next 5 days' residual at a rank correlation of 0.0172
+  (noise band) and 0.0203 (15 factors).
+- **Costs take three times what it earns.** The best book makes +37.2% a year on ₹1 crore at 20% margin before
+  costs; charges take 16.1%, slippage 22.8% and rolls 10.1%, leaving −11.8%.
+- **It needs near-zero slippage.** Its after-cost Sharpe is 0.56 with no slippage, 0.18 at 0.02% and −0.39 at
+  0.05% a side.
+- **It fails the pre-registered test.** The winner of 24 settings: Sharpe −0.15 against a luck bar of 1.17; then
+  −0.16 (2020-2022) and −2.04 (2023 – Nov 2025), with 0 of 24 settings beating cash in either window.
+
+| Situation | Do | Don't |
+|---|---|---|
+| Measuring a portfolio's market and sector exposure | Use the rolling PCA: the first shared move is the market (correlation 0.997 with the basket, finding 2) | Count stock names as diversification |
+| Choosing how many shared moves | Take the noise band (3-5) as a floor; 15 still removed more variance out of sample (finding 2) | Trust the band as the true count |
+| Mean-reversion speed from 60 days | Treat it as unknown (a random walk passes the speed filter 72% of the time, finding 3) | Filter stocks on it |
+| PCA stat arb with stock futures at retail costs | Don't run it: 0 of 24 settings beat cash after costs in any period (findings 5-6) | Add capital or leverage hoping costs shrink (finding 5) |
+| Wanting to try it anyway | Paper-trade only, with real fills to measure slippage; it needs about 0.02% a side or less | Judge it on a before-cost Sharpe of 1.2 (finding 4) |
+
 ## Quick start
 
 ```bash
 uv sync
-PSA_LAKE_DIR=/path/to/lake uv run psa report universe   # topics: universe, pca, ou, book, costs, search
+PSA_LAKE_DIR=/path/to/lake uv run psa report universe   # topics: universe, pca, ou, book, costs, search, verdict
 uv run python scripts/build_site.py                    # site/index.html from docs/data
 uv run pytest
 ```

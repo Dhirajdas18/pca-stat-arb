@@ -608,5 +608,64 @@ def report_search(out_dir: Path) -> dict:
     return out
 
 
+def verdict_chart(steps: list[tuple[str, float]], title: str, out_dir: Path) -> None:
+    """Where a year's return on capital goes: gross, then each cost, ending at the net."""
+    fig, ax = plt.subplots(figsize=(12, 4.4))
+    level = 0.0
+    for j, (_, v) in enumerate(steps):
+        last = j == len(steps) - 1
+        bottom = 0.0 if j == 0 or last else level
+        height = level if last else v
+        color = plots.SERIES[0] if j == 0 else (plots.SERIES[1] if not last else plots.TEXT_2)
+        ax.bar(j, 100 * height, bottom=100 * bottom, color=color, width=0.6)
+        val = f"{100 * (height if last else v):+.1f}%".replace("-", "−")
+        ax.annotate(val, (j, 100 * (bottom + height)),
+                    xytext=(0, 4 if height >= 0 else -12), textcoords="offset points",
+                    ha="center", fontsize=9, color=plots.TEXT)
+        if not last:
+            level += v
+    ax.axhline(0, color=plots.TEXT, lw=1)
+    lo, hi = ax.get_ylim()
+    ax.set_ylim(lo - 4, hi + 4)  # room for the value labels
+    ax.set_xticks(range(len(steps)), [n for n, _ in steps])
+    ax.set_ylabel("A year, % of capital (over cash)")
+    ax.set_title(title, loc="left")
+    ax.grid(axis="x", visible=False)
+    plots.save(fig, out_dir, "verdict")
+
+
+def report_verdict(out_dir: Path) -> dict:
+    """What to use: the saved results of findings 3-6 side by side (nothing recomputed), and where a
+    year's return goes for the book that did best before costs."""
+    costs = json.loads((DATA / "costs.json").read_text())
+    search = json.loads((DATA / "search.json").read_text())
+    ou = json.loads((DATA / "ou.json").read_text())
+    best = max(costs["rows"], key=lambda r: r["gross_sharpe"])
+    sp = best["split"]
+    gross = best["annual"] + sum(sp.values())
+    steps = [("before costs", gross), ("charges", -sp["charges"]), ("slippage", -sp["slippage"]),
+             ("rolls", -sp["rolls"]), ("cash leg", -sp["cash"]), ("after costs", 0.0)]
+    verdict_chart(steps, f"Where the best book's return goes: {best['name']}, ₹1 crore at 20% "
+                  "margin", out_dir)
+    g = search["gate"]
+    out = {"signal (finding 3): rank corr of −s with next 5 days, noise band / 15":
+               f"{ou['lake']['noise']['ic']:.4f} / {ou['lake']['15']['ic']:.4f}",
+           f"waterfall, {best['name']}: before costs, charges, slippage, rolls, cash leg, after":
+               ", ".join(f"{100 * v:+.1f}%" for _, v in steps[:-1])
+               + f", {100 * best['annual']:+.1f}%",
+           "best Sharpe before / after costs (₹1 crore)":
+               f"{best['gross_sharpe']:.2f} / {best['sharpe']:.2f}",
+           "after-cost Sharpe of that book at slippage 0 / 0.02% / 0.05%": (
+               f"{costs['grids'][best['name']]['slippage 0.00%'][1]:.2f} / "
+               f"{costs['grids'][best['name']]['slippage 0.02%'][1]:.2f} / {best['sharpe']:.2f}"),
+           "search winner, luck bar, gate": f"{g['winner']}: {g['sharpe']:.2f}, {g['bar']:.2f}, "
+                                            f"{'pass' if g['pass'] else 'fail'}"}
+    for label, c in search.get("checks", {}).items():
+        out[f"{label}: winner Sharpe; settings beating cash"] = (
+            f"{c[g['winner']]['sharpe']:.2f}; {sum(v['mean'] > 0 for v in c.values())} of {len(c)}")
+    return out
+
+
 REPORTS = {"universe": report_universe, "pca": report_pca, "ou": report_ou, "book": report_book,
-           "costs": report_costs, "search": report_search, "check": lambda _: run_checks()}
+           "costs": report_costs, "search": report_search, "check": lambda _: run_checks(),
+           "verdict": report_verdict}
