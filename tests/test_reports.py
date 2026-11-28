@@ -27,3 +27,22 @@ def test_report_universe_runs(tmp_path, monkeypatch):
     d = json.loads((tmp_path / "universe.json").read_text())
     assert d["count"] and 0.99 < d["corr"] <= 1 and out
     assert (tmp_path / "universe.png").exists()
+
+
+def test_report_pca_runs(tmp_path, monkeypatch):
+    rng = np.random.default_rng(1)
+    days = pd.bdate_range("2013-01-01", "2014-12-31")
+    mkt = rng.normal(0, 0.01, len(days))
+    rows = []
+    for j in range(25):
+        px = 100 * np.cumprod(1 + mkt + rng.normal(0, 0.01, len(days)))
+        for i, d in enumerate(days):
+            rows.append({"date": d, "symbol": f"S{j}", "adj_close": px[i], "close": px[i],
+                         "factor": 1.0, "fut_near_settle": px[i], "ca_day": False,
+                         "fut_near_expiry": pd.Timestamp("2015-01-29")})
+    monkeypatch.setattr(r, "DATA", tmp_path)
+    monkeypatch.setattr(r, "_panel", lambda end: pd.DataFrame(rows))
+    out = r.report_pca(tmp_path)
+    d = json.loads((tmp_path / "pca.json").read_text())
+    assert d["months"] and out and d["k_noise_median"] >= 1
+    assert (tmp_path / "pca.png").exists()

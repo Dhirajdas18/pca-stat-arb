@@ -28,3 +28,26 @@ days without a roll or a split. A close match means a futures leg can be modelle
 <tr><td style="white-space:normal">Futures minus stock, a year (real / modelled)</td><td>$diff / $model</td></tr>
 <tr><td style="white-space:normal">Daily gap, standard deviation (stock’s own)</td><td>$gapsd ($stocksd)</td></tr>
 </tbody></table></div>
+<h3 id="pca">How much of each stock is shared</h3>
+<p class="note">How to read it: at every month-end 2014-2019, PCA on the last 252 days of the F&amp;O stocks
+finds the shared moves; each stock’s part in them is then removed over the next 21 days, out of sample.
+Each bar is the share of a stock’s daily variance that is left. The noise band keeps only the moves stronger
+than pure chance would make.</p>
+<div id="p-chart" class="sim-chart short" role="img" aria-label="Variance left after removing 0, 1, noise band, 5 and 15 shared moves"></div>
+<script>
+(() => {
+  const P = $pca, css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const ks = ["0", "1", "noise band", "5", "15"];
+  function draw() {
+    Plotly.react("p-chart", [{ x: ks, y: ks.map((k) => 100 * P.oos[k].left), type: "bar",
+      marker: { color: css("--accent") }, hovertemplate: "k = %{x}: %{y:.1f}% left<extra></extra>" }], {
+      margin: { l: 48, r: 16, t: 8, b: 40 }, paper_bgcolor: css("--surface"), plot_bgcolor: css("--surface"),
+      font: { color: css("--text-2"), size: 12 }, showlegend: false,
+      xaxis: { title: "Shared moves removed", type: "category" },
+      yaxis: { title: "Variance left (%)", gridcolor: css("--grid"), range: [0, 100] },
+    }, { displaylogo: false, responsive: true });
+  }
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+  draw();
+})();
+</script>

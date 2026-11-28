@@ -6,8 +6,10 @@ from psa.site import build_html
 
 
 def test_site_builds():
-    d = {"universe": json.loads(Path("docs/data/universe.json").read_text())}
+    d = {"universe": json.loads(Path("docs/data/universe.json").read_text()),
+         "pca": json.loads(Path("docs/data/pca.json").read_text())}
     html = build_html(d)
     assert "Stat-arb lab" in html and "F&amp;O list each day" in html
     assert not re.search(r"\$[a-z_]+\b", html.split("<script")[0])
+    assert "How much of each stock is shared" in html and "$pca" not in html
     assert "$universe" not in html and "quant-lab" not in html.lower()

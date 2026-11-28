@@ -70,4 +70,92 @@ def report_universe(out_dir: Path) -> dict:
     return out
 
 
-REPORTS = {"universe": report_universe}
+WINDOW = 252  # trading days of history for each PCA
+HOLD = 21  # out-of-sample days after each month-end
+KS = ("noise band", 15, 5, 1, 0)
+
+
+def _mean_pair_corr(x: np.ndarray) -> float:
+    c = pd.DataFrame(x).corr(min_periods=10).to_numpy()
+    return float(np.nanmean(c[np.triu_indices_from(c, 1)]))
+
+
+def pca_chart(res: dict, out_dir: Path) -> None:
+    fig, (a, b) = plt.subplots(1, 2, figsize=(12, 4.4), gridspec_kw={"width_ratios": [1, 1.4]})
+    labels = ["0", "1", "noise band", "5", "15"]  # fewest to most shared moves removed
+    a.bar(labels, [100 * res["oos"][k]["left"] for k in labels], color=plots.SERIES[0])
+    a.set_xlabel("Shared moves removed (k)")
+    a.set_ylabel("Variance left in each stock (%)")
+    a.set_title("Out of sample, next 21 days", loc="left")
+    a.grid(axis="x", visible=False)
+    x = pd.to_datetime(res["months"])
+    b.step(x, res["k_noise"], where="post", color=plots.SERIES[1], lw=2)
+    b.set_ylabel("Shared moves above the noise band")
+    b.yaxis.set_major_locator(plt.MaxNLocator(integer=True))
+    b.set_title("How many shared moves, each month-end", loc="left")
+    b.grid(axis="x", visible=False)
+    fig.subplots_adjust(wspace=0.3)
+    plots.save(fig, out_dir, "pca")
+
+
+def report_pca(out_dir: Path) -> dict:
+    """Each month-end 2014-2019: correlation PCA of the F&O stocks' last 252 daily returns, the
+    noise band's factor count, and how much shared movement each count removes over 21 days."""
+    from psa import pca
+    from psa.universe import fno, stock_returns, wide
+
+    w = wide(_panel(PICK_END))
+    ret, u = stock_returns(w), fno(w)
+    idx = ret.index
+    ends = [d for d in ret.loc[SIGNAL_START:].groupby(ret.loc[SIGNAL_START:].index.to_period("M"))
+            .apply(lambda x: x.index[-1])]
+    months, kn, n_stocks, share1, mkt_corr = [], [], [], [], []
+    acc = {str(k): {"corr": [], "left": []} for k in KS}
+    for t in ends:
+        i = idx.get_loc(t)
+        if i < WINDOW or i + HOLD >= len(idx):
+            continue
+        win = ret.iloc[i - WINDOW + 1:i + 1]
+        cols = u.columns[u.loc[t] & (win.notna().mean() >= 0.95)]
+        r_in = win[cols].fillna(0).to_numpy()
+        r_out = ret.iloc[i + 1:i + 1 + HOLD][cols].to_numpy()
+        vals, vecs, sd = pca.eigen(r_in)
+        k_noise = pca.n_noise(vals, WINDOW)
+        months.append(str(t.date()))
+        kn.append(k_noise)
+        n_stocks.append(len(cols))
+        share1.append(float(vals[0] / len(vals)))
+        f1 = r_in @ pca.weights(vecs, sd, 1)[:, 0]
+        mkt_corr.append(abs(float(np.corrcoef(f1, r_in.mean(axis=1))[0, 1])))
+        raw_var = np.nanvar(r_out, axis=0)
+        for k in KS:
+            kk = k_noise if k == "noise band" else k
+            if kk == 0:
+                e = r_out
+            else:
+                wk = pca.weights(vecs, sd, kk)
+                b = pca.fit_betas(r_in, r_in @ wk)
+                e = pca.residuals(r_out, np.nan_to_num(r_out) @ wk, b)
+            acc[str(k)]["corr"].append(_mean_pair_corr(e))
+            acc[str(k)]["left"].append(float(np.nansum(np.nanvar(e, axis=0)) / np.nansum(raw_var)))
+    oos = {k: {"corr": float(np.mean(v["corr"])), "left": float(np.mean(v["left"]))}
+           for k, v in acc.items()}
+    res = {"months": months, "k_noise": kn, "k_noise_median": float(np.median(kn)),
+           "n_median": float(np.median(n_stocks)), "share1": float(np.mean(share1)),
+           "mkt_corr": float(np.mean(mkt_corr)), "oos": oos}
+    out = {"month-ends, stocks in each PCA (median)": f"{len(months)}, {res['n_median']:.0f}",
+           "shared moves above the noise band: median (min, max)":
+               f"{res['k_noise_median']:.0f} ({min(kn)}, {max(kn)})",
+           "first shared move: share of all variance; correlation with the equal-weight basket":
+               f"{100 * res['share1']:.1f}%; {res['mkt_corr']:.3f}"}
+    for k in KS:
+        o = oos[str(k)]
+        out[f"next 21 days, k = {k}: average pairwise correlation left; variance left"] = (
+            f"{o['corr']:.3f}; {100 * o['left']:.1f}%")
+    pca_chart(res, out_dir)
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / "pca.json").write_text(json.dumps(res, indent=1))
+    return out
+
+
+REPORTS = {"universe": report_universe, "pca": report_pca}

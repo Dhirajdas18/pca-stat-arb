@@ -29,6 +29,8 @@ def lab_section(d: dict) -> str:
     fill = {"$days": f"{u['days']:,}", "$corr": f"{u['corr']:.4f}",
             "$diff": f"{100 * u['diff_mean_year']:+.2f}%", "$model": f"{-100 * RF:+.2f}%",
             "$gapsd": f"{100 * u['diff_sd']:.3f}%", "$stocksd": f"{100 * u['stock_sd']:.2f}%"}
+    p = d["pca"]
+    fill["$pca"] = json.dumps({"oos": p["oos"]}, separators=(",", ":"))
     for k, v in fill.items():
         lab = lab.replace(k, v)
     return lab

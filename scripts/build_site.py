@@ -7,7 +7,8 @@ from psa.site import build_html
 
 
 def main() -> None:
-    d = {"universe": json.loads(Path("docs/data/universe.json").read_text())}
+    d = {"universe": json.loads(Path("docs/data/universe.json").read_text()),
+         "pca": json.loads(Path("docs/data/pca.json").read_text())}
     out = Path("site/index.html")
     out.parent.mkdir(exist_ok=True)
     out.write_text(build_html(d), encoding="utf-8")

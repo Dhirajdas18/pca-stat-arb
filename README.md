@@ -14,7 +14,7 @@ what the strategy can trade and how each piece is built.
 ## Features
 
 - [x] The F&O list each day and futures returns checked against the stock
-- [ ] Rolling PCA: how many shared moves to keep, and what is left of each stock
+- [x] Rolling PCA: how many shared moves to keep, and what is left of each stock
 - [ ] Mean-reversion fits and s-scores, tested on data with a known answer
 - [ ] The trading rules against a simple residual-reversal baseline, before costs
 - [ ] Futures costs, rolls, margin and the capital whole lots need
@@ -41,11 +41,30 @@ minus a cash rate of 6.5% a year.
   stock, the shortcut takes 6.50% off. In a book with as much long as short, the cash term cancels.
 - **4.9% of stock-days are left out of the comparison** (contract rolls, splits and bonuses).
 
+### 2. One shared move is the market; 15 remove more than the noise band's 4, out of sample
+
+<a href="docs/img/pca.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/pca.png"><img src="docs/img/pca.gif" alt="Variance left in each stock after removing 0, 1, the noise band's count, 5 and 15 shared moves, and the noise band's count each month-end, 3 to 5" width="720"></picture></a>
+
+At each of 71 month-ends from Jan 2014 to Nov 2019, a correlation PCA runs on the last 252 daily returns of the
+stocks on that day's F&O list (171 on a typical month-end; stocks missing more than 5% of the window left out).
+Each shared move becomes a portfolio (loading ÷ the stock's volatility, as Avellaneda–Lee), and each stock's
+betas on those portfolios are fitted on the same window. Over the next 21 trading days, out of sample, the
+stock's return minus its fitted part is what is left. The noise band (Marchenko–Pastur) keeps only moves
+stronger than random data of that size would show.
+
+- **The first shared move is the market.** It explains 28.7% of all variance and its portfolio correlates
+  0.997 with the equal-weight basket. Removing it alone cuts the average pairwise correlation from 0.260 to
+  about zero and leaves 72.6% of each stock's variance.
+- **The noise band keeps 3 to 5 moves** (4 on a typical month-end), leaving 67.3% of the variance.
+- **More moves keep removing real shared movement.** 5 moves leave 65.9%, the 15 Avellaneda–Lee used leave
+  59.1%, out of sample, so the moves below the noise band are not all noise. Which count trades better is
+  left to the settings search (finding 6).
+
 ## Quick start
 
 ```bash
 uv sync
-PSA_LAKE_DIR=/path/to/lake uv run psa report universe   # topics: universe
+PSA_LAKE_DIR=/path/to/lake uv run psa report universe   # topics: universe, pca
 uv run python scripts/build_site.py                    # site/index.html from docs/data
 uv run pytest
 ```
@@ -58,6 +77,7 @@ and nothing after 26 Nov 2025 is read from it. Tests run on hand-made cases.
 - `src/psa/data.py`: the lake reader, filtered at read time to 26 Nov 2025.
 - `src/psa/universe.py`: the F&O list each day, stock returns, near-month futures returns, the modelled
   futures leg.
+- `src/psa/pca.py`: correlation PCA, noise-band count, eigenportfolios, betas and residuals.
 - `src/psa/reports.py`, `plots.py`, `site.py`: report numbers and charts, chart style, the lab page.
 - Conventions: settings are chosen on 2014-2019 (2013 only as lookback) and checked once on 2020-2022 and
   2023 – Nov 2025; annual figures by calendar time.
