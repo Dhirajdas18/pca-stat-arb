@@ -152,7 +152,7 @@ year's return on capital for the book that did best before costs.
 
 - **The signal is real but small.** −s predicts the next 5 days' residual at a rank correlation of 0.0172
   (noise band) and 0.0203 (15 factors).
-- **Costs take three times what it earns.** The best book makes +37.2% a year on ₹1 crore at 20% margin before
+- **Costs take more than it earns.** The best book makes +37.2% a year on ₹1 crore at 20% margin before
   costs; charges take 16.1%, slippage 22.8% and rolls 10.1%, leaving −11.8%.
 - **It needs near-zero slippage.** Its after-cost Sharpe is 0.56 with no slippage, 0.18 at 0.02% and −0.39 at
   0.05% a side.
