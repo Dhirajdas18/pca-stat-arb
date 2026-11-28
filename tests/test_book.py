@@ -33,3 +33,28 @@ def test_book_is_factor_neutral_and_runs():
     # the hedged book's exposure to the market is small next to its gross size
     busy = al["gross"] > 0
     assert (al.loc[busy, "mkt_exposure"].abs() / al.loc[busy, "gross"]).median() < 0.1
+
+
+def _panel():
+    rng = np.random.default_rng(5)
+    idx = pd.bdate_range("2013-01-01", periods=420)
+    mkt = rng.normal(0, 0.012, (420, 1))
+    ret = pd.DataFrame(mkt + rng.normal(0, 0.01, (420, 30)), index=idx,
+                       columns=[f"S{j}" for j in range(30)])
+    return ret, pd.DataFrame(True, index=idx, columns=ret.columns)
+
+
+def test_weekly_cadence_holds_weights():
+    ret, fno = _panel()
+    out = run(ret, fno, 1, ret.index[300], ret.index[-2], every=5)
+    w = list(out["weights"]["al"].values())
+    for j in range(1, 5):
+        assert w[j].equals(w[0])
+    assert not w[5].equals(w[0]) or not len(w[0])
+
+
+def test_wider_bands_hold_fewer_positions():
+    ret, fno = _panel()
+    a = run(ret, fno, 1, ret.index[300], ret.index[-2])["al"]
+    b = run(ret, fno, 1, ret.index[300], ret.index[-2], bands=(2.0, 0.0, 0.0))["al"]
+    assert (b["n_long"] + b["n_short"]).mean() < (a["n_long"] + a["n_short"]).mean()
