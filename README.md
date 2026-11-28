@@ -17,7 +17,7 @@ what the strategy can trade and how each piece is built.
 - [x] Rolling PCA: how many shared moves to keep, and what is left of each stock
 - [x] Mean-reversion fits and s-scores, tested on data with a known answer
 - [x] The trading rules against a simple residual-reversal baseline, before costs
-- [ ] Futures costs, rolls, margin and the capital whole lots need
+- [x] Futures costs, rolls, margin and the capital whole lots need
 - [ ] A small settings search, the deflated Sharpe check and two once-only checks on later years
 - [ ] What to use
 
@@ -99,11 +99,34 @@ from day t+1, and are measured per rupee of total position (longs plus shorts), 
 - **The books are market-neutral.** Beta to the F&O basket between 0.003 and 0.031.
 - **They trade a lot.** 28% to 43% of the gross book changes hands every day; costs come next.
 
+### 5. After futures costs every book loses money: costs take 42-58% of capital a year
+
+<a href="docs/img/costs.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/costs.png"><img src="docs/img/costs.gif" alt="Sharpe ratio of four books before costs (0.69 to 1.22) and after futures costs at ₹1 crore and 20% margin (−0.39 to −2.05)" width="720"></picture></a>
+
+The four books of finding 4 traded with stock futures: Zerodha's futures charges as listed on 28 Nov 2026
+(brokerage 0.03% up to ₹20 an order, STT 0.05% on sells, stamp duty 0.002% on buys, plus exchange, SEBI and
+GST charges), 0.05% slippage each way, and every open position rolled to the next month on each of the 86 expiry
+days. Capital is posted as margin at 20% (₹1 crore of capital holds ₹5 crore of positions); returns are over
+the cash rate, with the futures cash leg on any net long or short. Whole lots are tried with an assumed
+₹7.5 lakh per lot (SEBI's 2015 band of ₹5-10 lakh, which could only be confirmed for index contracts).
+
+- **Every book loses after costs.** At ₹1 crore and 20% margin: Avellaneda–Lee −16.3% a year (Sharpe −0.74)
+  with the noise band and −32.4% (−1.84) with 15 factors; residual reversal −11.8% (−0.39) and −43.1%
+  (−2.05).
+- **Charges, slippage and rolls all matter.** For Avellaneda–Lee with the noise band they cost 14.5%, 17.3%
+  and 10.1% of capital a year (41.9% in all; 48.9% to 57.8% for the other books); the cash leg is near zero because the book is nearly as long as short.
+- **More capital or less leverage doesn't fix it.** Its Sharpe runs from −0.82 (₹50 lakh) to −0.58 (₹5
+  crore), and −0.71 to −0.79 at 15% and 30% margin.
+- **Only with no slippage at all is anything positive.** Sharpe 0.32 (Avellaneda–Lee) and 0.56 (residual
+  reversal) with the noise band, still with charges and rolls; at 0.02% slippage −0.11 and 0.18.
+- **Whole lots can't hold the hedges.** At ₹1 crore, 65% of Avellaneda–Lee's position-days are smaller than
+  half a lot and drop out; at ₹5 crore still 47%.
+
 ## Quick start
 
 ```bash
 uv sync
-PSA_LAKE_DIR=/path/to/lake uv run psa report universe   # topics: universe, pca, ou, book
+PSA_LAKE_DIR=/path/to/lake uv run psa report universe   # topics: universe, pca, ou, book, costs
 uv run python scripts/build_site.py                    # site/index.html from docs/data
 uv run pytest
 ```
@@ -120,6 +143,7 @@ and nothing after 26 Nov 2025 is read from it. Tests run on hand-made cases.
 - `src/psa/ou.py`, `signals.py`: the AR(1)/OU fit, the s-score, and the daily scores with a
   five-day forward check.
 - `src/psa/book.py`: the Avellaneda–Lee and residual-reversal books, factor-hedged, before costs.
+- `src/psa/costs.py`: Zerodha futures charges, slippage, rolls and the cash leg on margin capital.
 - `src/psa/reports.py`, `plots.py`, `site.py`: report numbers and charts, chart style, the lab page.
 - Conventions: settings are chosen on 2014-2019 (2013 only as lookback) and checked once on 2020-2022 and
   2023 – Nov 2025; annual figures by calendar time.

@@ -107,3 +107,18 @@ baseline buys the 10% of stocks whose leftover fell most in the last 5 days and 
   draw();
 })();
 </script>
+<h3 id="costs">After futures costs</h3>
+<p class="note">How to read it: the same books traded with stock futures on ₹1 crore of capital posted as 20%
+margin (so ₹5 crore of positions), after Zerodha’s futures charges (read $ratesdate), 0.05% slippage each
+way and a monthly roll of every open position. Returns are over the cash rate and per rupee of capital.
+Costs are shown as a share of capital a year.</p>
+<div class="table-scroll"><table class="data" id="c-table">
+<thead><tr><th scope="col">Book</th><th scope="col">Sharpe before</th><th scope="col">A year after</th><th scope="col">Sharpe after</th><th scope="col">Charges</th><th scope="col">Slippage</th><th scope="col">Rolls</th><th scope="col">Sharpe, no slippage</th></tr></thead>
+<tbody></tbody></table></div>
+<script>
+(() => {
+  const C = $costs;
+  document.querySelector("#c-table tbody").innerHTML = C.rows.map((r) =>
+    `<tr><td>${r.name}</td><td>${r.gross_sharpe.toFixed(2)}</td><td>${(100 * r.annual).toFixed(1)}%</td><td>${r.sharpe.toFixed(2)}</td><td>${(100 * r.split.charges).toFixed(1)}%</td><td>${(100 * r.split.slippage).toFixed(1)}%</td><td>${(100 * r.split.rolls).toFixed(1)}%</td><td>${C.grids[r.name]["slippage 0.00%"][1].toFixed(2)}</td></tr>`).join("");
+})();
+</script>

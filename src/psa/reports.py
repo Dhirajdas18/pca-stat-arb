@@ -346,4 +346,132 @@ def report_book(out_dir: Path) -> dict:
     return out
 
 
-REPORTS = {"universe": report_universe, "pca": report_pca, "ou": report_ou, "book": report_book}
+CAPITALS = {"₹50 lakh": 5e6, "₹1 crore": 1e7, "₹5 crore": 5e7}
+MAIN_CAPITAL = "₹1 crore"
+LOT = 7.5e5  # assumed rupees per lot: SEBI's 2015 ₹5-10 lakh band (confirmed for index contracts)
+
+
+def round_lots(weights: dict, gross: float, lot: float = LOT) -> tuple[dict, float]:
+    """Each day's book rounded to whole lots at `gross` rupees: x' = round(gross·x/lot)·lot/gross.
+    Returns the rounded weights and the share of position-days that rounded to zero."""
+    out, n, zero = {}, 0, 0
+    for t, w in weights.items():
+        if not len(w) or w.abs().sum() == 0:
+            out[t] = w
+            continue
+        x = w / w.abs().sum()
+        lots = np.round(x * gross / lot)
+        n, zero = n + len(x), zero + int((lots == 0).sum())
+        xr = lots * lot / gross
+        out[t] = xr[xr != 0]
+    return out, zero / n if n else 0.0
+
+
+def _roll_days() -> set:
+    """Expiry days: the last day each near-month contract trades (the day before the most common
+    near expiry changes)."""
+    from psa.universe import wide
+
+    e = wide(_panel(PICK_END))["fut_near_expiry"].mode(axis=1)[0]
+    return set(e.index[:-1][e.to_numpy()[:-1] != e.to_numpy()[1:]])
+
+
+def _rounded_stats(weights: dict, ret: pd.DataFrame, basket: pd.Series) -> dict:
+    nxt = ret.shift(-1)
+    r = pd.Series({t: float((x * nxt.loc[t].reindex(x.index).fillna(0)).sum() / x.abs().sum())
+                   if len(x) and x.abs().sum() else 0.0 for t, x in weights.items()})
+    b = basket.reindex(r.index)
+    return {"sharpe": float(annualise(r.mean() / r.std(), r.index)),
+            "beta": float(np.cov(r, b, ddof=1)[0, 1] / b.var())}
+
+
+def costs_chart(rows: list[dict], out_dir: Path) -> None:
+    fig, ax = plt.subplots(figsize=(12, 4.4))
+    y = np.arange(len(rows))
+    ax.barh(y + 0.19, [r["gross_sharpe"] for r in rows], height=0.36, color=plots.MUTED,
+            label="before costs")
+    ax.barh(y - 0.19, [r["sharpe"] for r in rows], height=0.36, color=plots.SERIES[0],
+            label="after costs, ₹1 crore, 20% margin")
+    ax.axvline(0, color=plots.TEXT, lw=1)
+    ax.set_yticks(y, [r["name"] for r in rows])
+    ax.invert_yaxis()
+    ax.set_xlabel("Sharpe ratio a year (return over cash)")
+    ax.set_title("Futures costs and rolls turn every book negative", loc="left")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=False)
+    ax.grid(axis="y", visible=False)
+    plots.save(fig, out_dir, "costs")
+
+
+def report_costs(out_dir: Path) -> dict:
+    """The four books after Zerodha futures charges, slippage, monthly rolls and the cash leg, as
+    excess return over cash on capital posted as margin; capital, margin and slippage grids; whole
+    lots."""
+    from psa.book import run
+    from psa.costs import RATES_DATE, net_returns
+
+    ret, u = _returns()
+    rolls = _roll_days()
+    basket = ret.where(u).mean(axis=1).shift(-1)
+    end = ret.index[ret.index <= pd.Timestamp(PICK_END)][-2]
+    cap = CAPITALS[MAIN_CAPITAL]
+    out = {"charges": f"zerodha.com/charges, F&O futures, read {RATES_DATE}; "
+                      f"expiry days {len(rolls)}"}
+    rows, grids, lots = [], {}, {}
+
+    def stats(n):
+        x = n["ret"]
+        ann = annualise(1.0, x.index)
+        return float(x.mean() * ann**2), float(x.mean() / x.std() * ann)
+
+    for kk in OU_KS:
+        o = run(ret, u, kk, SIGNAL_START, end)
+        for rule in ("al", "reversal"):
+            b, wts = o[rule], o["weights"][rule]
+            name = f"{RULE_NAMES[rule]}, k = {kk}"
+            gx = b["ret"]
+            gross_sharpe = float(annualise(gx.mean() / gx.std(), gx.index))
+            base = net_returns(b, wts, cap, 0.2, roll_days=rolls)
+            yr, sh = stats(base)
+            years = (base.index[-1] - base.index[0]).days / 365.25
+            flat = net_returns(b, wts, cap, 0.2, slippage=0.0, roll_days=set())
+            no_roll = net_returns(b, wts, cap, 0.2, roll_days=set())
+            split = {"charges": float(flat["costs"].sum() / cap / years),
+                     "slippage": float((no_roll["costs"].sum() - flat["costs"].sum())
+                                       / cap / years),
+                     "rolls": float((base["costs"].sum() - no_roll["costs"].sum()) / cap / years),
+                     "cash": float(base["cash"].sum() / cap / years)}
+            g = {}
+            for label, c in CAPITALS.items():
+                g[f"capital {label}"] = stats(net_returns(b, wts, c, 0.2, roll_days=rolls))
+            for m in (0.15, 0.3):
+                g[f"margin {m:.0%}"] = stats(net_returns(b, wts, cap, m, roll_days=rolls))
+            for sl in (0.0, 0.0002):
+                g[f"slippage {100 * sl:.2f}%"] = stats(
+                    net_returns(b, wts, cap, 0.2, slippage=sl, roll_days=rolls))
+            grids[name] = g
+            lot_res = {}
+            for label, c in CAPITALS.items():
+                rw, dropped = round_lots(wts, c / 0.2)
+                lot_res[label] = {"dropped": dropped} | _rounded_stats(rw, ret, basket)
+            lots[name] = lot_res
+            rows.append({"name": name, "annual": yr, "sharpe": sh, "gross_sharpe": gross_sharpe,
+                         "split": split})
+            out[f"{name}: before costs Sharpe; after costs a year on capital, Sharpe"] = (
+                f"{gross_sharpe:.2f}; {100 * yr:+.1f}%, {sh:.2f}")
+            out[f"{name}: costs a year on capital: charges, slippage, rolls, cash leg; total"] = (
+                ", ".join(f"{100 * v:.1f}%" for v in split.values())
+                + f"; {100 * sum(split.values()):.1f}%")
+            out[f"{name}: after-cost Sharpe by capital / margin / slippage"] = "; ".join(
+                f"{k} {v[1]:.2f}" for k, v in g.items())
+            out[f"{name}: ₹7.5 lakh lots: positions dropped; gross Sharpe; beta"] = "; ".join(
+                f"{k} {100 * v['dropped']:.0f}%, {v['sharpe']:.2f}, {v['beta']:+.2f}"
+                for k, v in lot_res.items())
+    costs_chart(rows, out_dir)
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / "costs.json").write_text(json.dumps({"rows": rows, "grids": grids, "lots": lots,
+                                                  "rates_date": RATES_DATE}, indent=1))
+    return out
+
+
+REPORTS = {"universe": report_universe, "pca": report_pca, "ou": report_ou, "book": report_book,
+           "costs": report_costs}

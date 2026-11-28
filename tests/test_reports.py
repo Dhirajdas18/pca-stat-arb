@@ -2,6 +2,7 @@ import json
 
 import numpy as np
 import pandas as pd
+import pytest
 
 import psa.reports as r
 
@@ -80,3 +81,13 @@ def test_report_book_runs(tmp_path, monkeypatch):
     d = json.loads((tmp_path / "book.json").read_text())
     assert "noise" in d["books"] and out
     assert (tmp_path / "book.png").exists()
+
+
+def test_round_lots_drops_small_positions():
+    days = pd.bdate_range("2019-01-01", periods=1)
+    w = {days[0]: pd.Series({"A": 0.6, "B": -0.32, "C": -0.08})}
+    out, dropped = r.round_lots(w, gross=1e6, lot=2e5)
+    x = out[days[0]]
+    # A: ₹600k → 3 lots; B: ₹320k → 2 lots; C: ₹80k → 0.4 of a lot → dropped
+    assert x["A"] == pytest.approx(0.6) and "C" not in x.index
+    assert dropped == pytest.approx(1 / 3)

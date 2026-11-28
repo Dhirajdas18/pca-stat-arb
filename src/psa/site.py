@@ -41,6 +41,9 @@ def lab_section(d: dict) -> str:
 
     fill["$book"] = json.dumps({k: {r: thin(v[r]) for r in ("al", "reversal")}
                                for k, v in d["book"]["books"].items()}, separators=(",", ":"))
+    c = d["costs"]
+    fill["$costs"] = json.dumps({"rows": c["rows"], "grids": c["grids"]}, separators=(",", ":"))
+    fill["$ratesdate"] = c["rates_date"]
     for k, v in fill.items():
         lab = lab.replace(k, v)
     return lab
