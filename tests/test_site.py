@@ -20,4 +20,8 @@ def test_site_builds():
     assert "The trading rules, before costs" in html and "$book" not in html
     assert "After futures costs" in html and "$costs" not in html and "$ratesdate" not in html
     assert "24 settings, then two later windows" in html and "$search" not in html
+    assert "Futures against the stock" in html
+    for cid in ("c-track", "c-costs", "c-search"):
+        assert f'id="{cid}"' in html
+    assert 'id="psa-charts" type="application/json"' in html
     assert "$bar" not in html and "$universe" not in html and ("quant" + "-lab") not in html.lower()

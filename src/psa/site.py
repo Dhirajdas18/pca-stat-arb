@@ -17,6 +17,7 @@ ICON = (
 )
 HERE = Path(__file__).parent
 LAB = (HERE / "lab.html").read_text(encoding="utf-8")
+CHARTS = (HERE / "charts.js").read_text(encoding="utf-8")
 PAGE = Template((HERE / "page.html").read_text(encoding="utf-8"))
 REPO = "https://github.com/Dhirajdas18/pca-stat-arb"
 
@@ -51,7 +52,23 @@ def lab_section(d: dict) -> str:
     fill["$gate"] = "it did" if sr["gate"]["pass"] else "it did not"
     for k, v in fill.items():
         lab = lab.replace(k, v)
-    return lab
+    return lab + charts_js(d)
+
+
+def charts_js(d: dict) -> str:
+    """The results charts (charts.js), drawn in the browser from the saved numbers."""
+    u, c, sr = d["universe"], d["costs"], d["search"]
+    from psa.universe import RF
+
+    data = {"track": {"diff": u["diff_mean_year"], "model": -RF,
+                      "gapsd": u["diff_sd"], "stocksd": u["stock_sd"]},
+            "costs": [{"name": r["name"], "gross_sharpe": r["gross_sharpe"], "sharpe": r["sharpe"],
+                       "noslip": c["grids"][r["name"]]["slippage 0.00%"][1]} for r in c["rows"]],
+            "search": {"sharpe": sr["sharpe"], "winner": sr["gate"]["winner"],
+                       "bar": sr["gate"]["bar"],
+                       "checks": sr.get("checks", {})}}
+    return ('<script id="psa-charts" type="application/json">' + json.dumps(data) + "</script>\n"
+            "<script>\n" + CHARTS + "</script>")
 
 
 def method_section(_: dict) -> str:

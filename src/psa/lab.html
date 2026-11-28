@@ -27,6 +27,7 @@ days without a roll or a split. A close match means a futures leg can be modelle
 <tr><td style="white-space:normal">Futures minus stock, a year (real / modelled)</td><td>$diff / $model</td></tr>
 <tr><td style="white-space:normal">Daily gap, standard deviation (stock’s own)</td><td>$gapsd ($stocksd)</td></tr>
 </tbody></table></div>
+<div id="c-track" class="sim-chart short" role="img" aria-label="Futures minus stock a year, real against modelled, and the daily gap against the stock’s own daily move"></div>
 <h3 id="pca">How much of each stock is shared</h3>
 <p class="note">How to read it: at every month-end 2014-2019, PCA on the last 252 days of the F&amp;O stocks
 finds the shared moves; each stock’s part in them is then removed over the next 21 days, out of sample.
@@ -114,6 +115,7 @@ Costs are shown as a share of capital a year.</p>
 <div class="table-scroll"><table class="data" id="c-table">
 <thead><tr><th scope="col">Book</th><th scope="col">Sharpe before</th><th scope="col">A year after</th><th scope="col">Sharpe after</th><th scope="col">Charges</th><th scope="col">Slippage</th><th scope="col">Rolls</th><th scope="col">Sharpe, no slippage</th></tr></thead>
 <tbody></tbody></table></div>
+<div id="c-costs" class="sim-chart" role="img" aria-label="Sharpe of four books before costs, after costs and after costs without slippage"></div>
 <script>
 (() => {
   const C = $costs;
@@ -130,6 +132,7 @@ columns were recomputed once after the final review fixed two cost bugs (the fir
 <div class="table-scroll"><table class="data" id="s-table">
 <thead><tr><th scope="col">Setting</th><th scope="col">2014-2019</th><th scope="col">2020-2022</th><th scope="col">2023-2025</th></tr></thead>
 <tbody></tbody></table></div>
+<div id="c-search" class="sim-chart tall" role="img" aria-label="Sharpe of 24 settings on 2014-2019 against the same settings on 2020-2022 and 2023-2025, with the luck bar"></div>
 <script>
 (() => {
   const S = $search, labels = Object.keys(S.checks || {});
