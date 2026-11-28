@@ -91,3 +91,27 @@ def test_round_lots_drops_small_positions():
     # A: ₹600k → 3 lots; B: ₹320k → 2 lots; C: ₹80k → 0.4 of a lot → dropped
     assert x["A"] == pytest.approx(0.6) and "C" not in x.index
     assert dropped == pytest.approx(1 / 3)
+
+
+def test_search_grid_is_24():
+    runs = r.search_runs()
+    assert sum(len(x["rules"]) for x in runs) == 24
+    names = {r.variant_name(rule, x) for x in runs for rule in x["rules"]}
+    assert len(names) == 24
+
+
+def test_gate_passes_a_strong_series():
+    idx = pd.bdate_range("2014-01-01", periods=750)
+    rng = np.random.default_rng(6)
+    nets = {f"v{j}": pd.Series(rng.normal(0, 0.01, 750), index=idx) for j in range(24)}
+    nets["v0"] += 0.004
+    g = r.gate(nets)
+    assert g["winner"] == "v0" and g["pass"] and g["n"] == 24
+
+
+def test_run_checks_refuses(tmp_path, monkeypatch):
+    f = tmp_path / "check.json"
+    f.write_text("{}")
+    monkeypatch.setattr(r, "CHECK", f)
+    with pytest.raises(FileExistsError):
+        r.run_checks()

@@ -367,12 +367,12 @@ def round_lots(weights: dict, gross: float, lot: float = LOT) -> tuple[dict, flo
     return out, zero / n if n else 0.0
 
 
-def _roll_days() -> set:
+def _roll_days(end: str = PICK_END) -> set:
     """Expiry days: the last day each near-month contract trades (the day before the most common
     near expiry changes)."""
     from psa.universe import wide
 
-    e = wide(_panel(PICK_END))["fut_near_expiry"].mode(axis=1)[0]
+    e = wide(_panel(end))["fut_near_expiry"].mode(axis=1)[0]
     return set(e.index[:-1][e.to_numpy()[:-1] != e.to_numpy()[1:]])
 
 
@@ -473,5 +473,140 @@ def report_costs(out_dir: Path) -> dict:
     return out
 
 
+CHECK = Path(__file__).resolve().parents[2] / "runs" / "check.json"
+WINDOWS = {"2020-2022": ("2020-01-01", "2022-12-31"),
+           "2023 - Nov 2025": ("2023-01-01", "2025-11-26")}
+WIDE = (2.0, 0.0, 0.0)
+
+
+def search_runs() -> list[dict]:
+    """The 24 settings: one book run per (k, PCA window, cadence, bands); A–L and reversal from the
+    standard-band runs, A–L only from the wide-band runs."""
+    from psa.book import ENTRY, EXIT_LONG, EXIT_SHORT
+
+    runs = []
+    for bands, rules in (((ENTRY, EXIT_LONG, EXIT_SHORT), ("al", "reversal")), (WIDE, ("al",))):
+        for k in ("noise", 15):
+            for pca_days in (252, 504):
+                for every in (1, 5):
+                    runs.append({"k": k, "pca_days": pca_days, "every": every, "bands": bands,
+                                 "rules": rules})
+    return runs
+
+
+def variant_name(rule: str, run: dict) -> str:
+    wide = "wide " if run["bands"] == WIDE else ""
+    return f"{wide}{RULE_NAMES[rule]}, k={run['k']}, {run['pca_days']}d, every {run['every']}"
+
+
+def _net_variants(ret, u, rolls, start, end) -> dict[str, pd.Series]:
+    from psa.book import run
+    from psa.costs import net_returns
+
+    out = {}
+    for rr in search_runs():
+        o = run(ret, u, rr["k"], start, end, rr["pca_days"], rr["every"], rr["bands"])
+        for rule in rr["rules"]:
+            b = o[rule]
+            first = b.index[b["gross"] > 0]
+            b = b.loc[first[0]:] if len(first) else b  # skip days before the model has history
+            out[variant_name(rule, rr)] = net_returns(b, o["weights"][rule], CAPITALS[MAIN_CAPITAL],
+                                                      0.2, roll_days=rolls)["ret"]
+    return out
+
+
+def gate(nets: dict[str, pd.Series]) -> dict:
+    """deflated-sharpe's rule: the best Sharpe passes if above its own Sharpe standard error ×
+    Φ⁻¹(0.95^(1/N)), N = every variant tried."""
+    from statistics import NormalDist
+
+    srs = {k: float(v.mean() / v.std()) for k, v in nets.items()}
+    win = max(srs, key=srs.get)
+    r = nets[win].to_numpy()
+    sr, n = srs[win], len(r)
+    d = r - r.mean()
+    g3, g4 = (d**3).mean() / d.var() ** 1.5, (d**4).mean() / d.var() ** 2
+    se = np.sqrt((1 - g3 * sr + (g4 - 1) / 4 * sr**2) / (n - 1))
+    bar = se * NormalDist().inv_cdf(0.95 ** (1 / len(nets)))
+    ann = annualise(1.0, nets[win].index)
+    return {"winner": win, "sharpe": sr * ann, "bar": float(bar * ann), "pass": bool(sr > bar),
+            "n": len(nets)}
+
+
+def run_checks() -> dict:
+    """Once only: every variant after costs in both later windows, into runs/check.json."""
+    from psa.universe import fno, stock_returns, wide
+
+    if CHECK.exists():
+        raise FileExistsError(f"{CHECK} exists: the later windows are read once")
+    res = {}
+    for label, (a, b) in WINDOWS.items():
+        w = wide(_panel(b))
+        ret, u = stock_returns(w), fno(w)
+        end = ret.index[ret.index <= pd.Timestamp(b)][-2]
+        nets = _net_variants(ret, u, _roll_days(b), a, end)
+        res[label] = {k: {"mean": float(v.mean()), "sharpe": float(annualise(v.mean() / v.std(),
+                                                                                 v.index)),
+                          "days": len(v)} for k, v in nets.items()}
+    CHECK.parent.mkdir(exist_ok=True)
+    CHECK.write_text(json.dumps(res, indent=1))
+    return {k: f"{next(iter(v.values()))['days']} days" for k, v in res.items()}
+
+
+def search_chart(sr: dict, bar: float, out_dir: Path) -> None:
+    fig, ax = plt.subplots(figsize=(12, 6.4))
+    names = sorted(sr, key=sr.get)
+    y = np.arange(len(names))
+    ax.barh(y, [sr[n] for n in names], color=[plots.SERIES[0] if "every 5" in n else plots.MUTED
+                                              for n in names])
+    ax.axvline(0, color=plots.TEXT, lw=1)
+    ax.axvline(bar, color=plots.SERIES[1], lw=2)
+    ax.annotate("luck bar", (bar, len(names) - 0.5), xytext=(4, 0), textcoords="offset points",
+                fontsize=9, color=plots.TEXT)
+    ax.set_yticks(y, names, fontsize=8)
+    ax.set_xlabel("Sharpe after costs, 2014-2019 (₹1 crore, 20% margin; blue: rebalanced weekly)")
+    ax.set_title(f"{len(names)} settings after futures costs, 2014-2019, against the luck bar",
+                 loc="left")
+    ax.grid(axis="y", visible=False)
+    plots.save(fig, out_dir, "search")
+
+
+def report_search(out_dir: Path) -> dict:
+    """The 24 settings on 2014-2019 after costs, the gate, the paired A–L vs reversal test; and,
+    once run_checks has run, both later windows."""
+    ret, u = _returns()
+    end = ret.index[ret.index <= pd.Timestamp(PICK_END)][-2]
+    nets = _net_variants(ret, u, _roll_days(), SIGNAL_START, end)
+    sr = {k: float(annualise(v.mean() / v.std(), v.index)) for k, v in nets.items()}
+    g = gate(nets)
+    best_al = max((k for k in sr if "Avellaneda" in k), key=sr.get)
+    best_rv = max((k for k in sr if "reversal" in k), key=sr.get)
+    common = nets[best_al].index.intersection(nets[best_rv].index)
+    p = sharpe_diff(nets[best_al].loc[common], nets[best_rv].loc[common])
+    out = {"settings tried": g["n"],
+           "positive after costs": f"{sum(v > 0 for v in sr.values())} of {g['n']}",
+           "best weekly / best daily (Sharpe)": (
+               f"{max((v for k, v in sr.items() if 'every 5' in k)):.2f} / "
+               f"{max((v for k, v in sr.items() if 'every 1' in k)):.2f}"),
+           "winner (annual Sharpe after costs)": f"{g['winner']}: {g['sharpe']:.2f}",
+           "luck bar (annual Sharpe), gate": f"{g['bar']:.2f}, {'pass' if g['pass'] else 'fail'}",
+           "best A–L vs best reversal: Sharpe gap a year (z)": (
+               f"{best_al} vs {best_rv}: {p['sr_gap'] * annualise(1.0, common):+.2f} "
+               f"({p['z']:+.1f})")}
+    res = {"sharpe": sr, "gate": g, "paired": p | {"al": best_al, "reversal": best_rv}}
+    if CHECK.exists():
+        chk = json.loads(CHECK.read_text())
+        res["checks"] = chk
+        for label, c in chk.items():
+            w = c[g["winner"]]
+            out[f"check {label}: winner beats cash; its Sharpe; settings positive"] = (
+                f"{'yes' if w['mean'] > 0 else 'no'}; {w['sharpe']:.2f}; "
+                f"{sum(v['mean'] > 0 for v in c.values())} of {len(c)}")
+    search_chart(sr, g["bar"], out_dir)
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / "search.json").write_text(json.dumps(res, indent=1))
+    return out
+
+
 REPORTS = {"universe": report_universe, "pca": report_pca, "ou": report_ou, "book": report_book,
-           "costs": report_costs}
+           "costs": report_costs, "search": report_search, "check": lambda _: run_checks()}
