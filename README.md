@@ -15,7 +15,7 @@ what the strategy can trade and how each piece is built.
 
 - [x] The F&O list each day and futures returns checked against the stock
 - [x] Rolling PCA: how many shared moves to keep, and what is left of each stock
-- [ ] Mean-reversion fits and s-scores, tested on data with a known answer
+- [x] Mean-reversion fits and s-scores, tested on data with a known answer
 - [ ] The trading rules against a simple residual-reversal baseline, before costs
 - [ ] Futures costs, rolls, margin and the capital whole lots need
 - [ ] A small settings search, the deflated Sharpe check and two once-only checks on later years
@@ -60,11 +60,31 @@ stronger than random data of that size would show.
   59.1%, out of sample, so the moves below the noise band are not all noise. Which count trades better is
   left to the settings search (finding 6).
 
+### 3. The s-score points the right way, by about 0.1% in 5 days; 60 days can't tell fast from slow reversion
+
+<a href="docs/img/ou.png"><picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/img/ou.png"><img src="docs/img/ou.gif" alt="Next five days of residual return by today's s-score bucket: about +0.10 to +0.14% below −1.25 and −0.07 to −0.13% above 1.25" width="720"></picture></a>
+
+Every trading day 2014-2019, for each stock on the F&O list: PCA on the last 252 days (re-estimated daily, as
+Avellaneda–Lee), the stock's betas on the factor portfolios over the last 60 days, and the running sum of what
+is left (the cumulative residual). That sum is fitted as a spring pulling back to its average (an AR(1) read as
+an Ornstein–Uhlenbeck process): its speed, its average and how far it usually strays. The s-score is how far it
+is stretched today, with the average centred across stocks. Avellaneda–Lee keep only stocks whose spring is
+fast (half-life under about 21 days). The check: what each stock's residual did over the next 5 days. A
+separate test fits the same model to 500 made-up 60-day paths whose speed is known.
+
+- **60 days can't measure the speed.** A true half-life of 20 days is estimated at 6.8 days (10%-90%: 2.8-16.6);
+  a random walk, which never comes back, is estimated at 9.3 days and passes the speed filter 72% of the time.
+- **So the filter keeps almost everything.** 99% of 253,500 stock-days pass, median half-life 4.8-5.0 days.
+- **The s-score still points the right way.** Rank correlation of −s with the next 5 days' residual: 0.0172
+  (t 2.8) with the noise-band factors, 0.0203 (t 3.8) with 15.
+- **But the move is small.** Over the next 5 days, stocks below −1.25 gained +0.10% (noise band) and +0.14% (15
+  factors); those above 1.25 lost 0.07% and 0.13%. That is before any trading cost.
+
 ## Quick start
 
 ```bash
 uv sync
-PSA_LAKE_DIR=/path/to/lake uv run psa report universe   # topics: universe, pca
+PSA_LAKE_DIR=/path/to/lake uv run psa report universe   # topics: universe, pca, ou
 uv run python scripts/build_site.py                    # site/index.html from docs/data
 uv run pytest
 ```
@@ -78,6 +98,8 @@ and nothing after 26 Nov 2025 is read from it. Tests run on hand-made cases.
 - `src/psa/universe.py`: the F&O list each day, stock returns, near-month futures returns, the modelled
   futures leg.
 - `src/psa/pca.py`: correlation PCA, noise-band count, eigenportfolios, betas and residuals.
+- `src/psa/ou.py`, `signals.py`: the AR(1)/OU fit, the s-score, and the daily scores with a
+  five-day forward check.
 - `src/psa/reports.py`, `plots.py`, `site.py`: report numbers and charts, chart style, the lab page.
 - Conventions: settings are chosen on 2014-2019 (2013 only as lookback) and checked once on 2020-2022 and
   2023 – Nov 2025; annual figures by calendar time.

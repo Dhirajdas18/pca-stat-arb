@@ -51,3 +51,27 @@ than pure chance would make.</p>
   draw();
 })();
 </script>
+<h3 id="ou">Does a high s-score come back?</h3>
+<p class="note">How to read it: every day 2014-2019, each stock’s leftover move over the last 60 days is fitted
+as a spring pulling back to its average; the s-score says how far it is stretched now. The bars show what
+the leftover did over the next 5 days, by today’s score, before any costs. Hover for values.</p>
+<div id="o-chart" class="sim-chart short" role="img" aria-label="Next five days of residual return by s-score bucket"></div>
+<script>
+(() => {
+  const O = $ou, css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const names = ["below −1.25", "−1.25 to −0.5", "−0.5 to 0.5", "0.5 to 1.25", "above 1.25"];
+  function draw() {
+    const tr = Object.entries(O).map(([k, d], j) => ({ x: names, y: d.bucket_fwd5.map((v) => 100 * v),
+      type: "bar", name: `k = ${k}`, marker: { color: css(j ? "--accent-2" : "--accent") },
+      hovertemplate: `k = ${k}, %{x}: %{y:.2f}%<extra></extra>` }));
+    Plotly.react("o-chart", tr, {
+      margin: { l: 48, r: 16, t: 8, b: 48 }, paper_bgcolor: css("--surface"), plot_bgcolor: css("--surface"),
+      font: { color: css("--text-2"), size: 12 }, barmode: "group", legend: { orientation: "h", y: 1.12 },
+      xaxis: { title: "s-score today", type: "category" },
+      yaxis: { title: "Next 5 days (%)", gridcolor: css("--grid"), zerolinecolor: css("--text-2") },
+    }, { displaylogo: false, responsive: true });
+  }
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+  draw();
+})();
+</script>

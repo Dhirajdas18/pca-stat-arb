@@ -31,6 +31,9 @@ def lab_section(d: dict) -> str:
             "$gapsd": f"{100 * u['diff_sd']:.3f}%", "$stocksd": f"{100 * u['stock_sd']:.2f}%"}
     p = d["pca"]
     fill["$pca"] = json.dumps({"oos": p["oos"]}, separators=(",", ":"))
+    lake = d["ou"]["lake"]
+    fill["$ou"] = json.dumps({k: {"bucket_fwd5": v["bucket_fwd5"]} for k, v in lake.items()},
+                             separators=(",", ":"))
     for k, v in fill.items():
         lab = lab.replace(k, v)
     return lab

@@ -158,4 +158,98 @@ def report_pca(out_dir: Path) -> dict:
     return out
 
 
-REPORTS = {"universe": report_universe, "pca": report_pca}
+OU_KS = ("noise", 15)
+KAPPA_MIN = 252 / 30  # A–L: mean-reversion time under half the 60-day window
+BUCKETS = [-np.inf, -1.25, -0.5, 0.5, 1.25, np.inf]
+BUCKET_NAMES = ["below −1.25", "−1.25 to −0.5", "−0.5 to 0.5", "0.5 to 1.25", "above 1.25"]
+
+
+def _returns():
+    from psa.universe import fno, stock_returns, wide
+
+    w = wide(_panel(PICK_END))
+    return stock_returns(w), fno(w)
+
+
+def _ic(sc: pd.DataFrame) -> tuple[float, float, int]:
+    """Daily rank correlation of −s with the next five days' residual return: mean, t-stat with the
+    five-day overlap taken out (√(days/5)), days."""
+    sc = sc.dropna(subset=["fwd5"])
+    ics = sc.groupby(level="date").apply(
+        lambda g: (-g["s"]).rank().corr(g["fwd5"].rank()) if len(g) > 10 else np.nan).dropna()
+    return float(ics.mean()), float(ics.mean() / ics.std() * np.sqrt(len(ics) / 5)), len(ics)
+
+
+def ou_chart(lake: dict, out_dir: Path) -> None:
+    fig, ax = plt.subplots(figsize=(12, 4.2))
+    x = np.arange(len(BUCKET_NAMES))
+    for j, (k, d) in enumerate(lake.items()):
+        ax.bar(x + (j - 0.5) * 0.38, [100 * v for v in d["bucket_fwd5"]], width=0.34,
+               color=plots.SERIES[j], label=f"k = {k}")
+    ax.axhline(0, color=plots.TEXT, lw=1)
+    ax.set_xticks(x, BUCKET_NAMES)
+    ax.set_xlabel("s-score today (stocks that pass the speed filter)")
+    ax.set_ylabel("Residual return, next 5 days (%)")
+    ax.set_title("Low s-scores rose and high ones fell over the next 5 days, by about 0.1% "
+                 "(no costs)", loc="left")
+    ax.legend(frameon=False)
+    ax.grid(axis="x", visible=False)
+    plots.save(fig, out_dir, "ou")
+
+
+def report_ou(out_dir: Path, paths: int = 500) -> dict:
+    """How well 60 days pin down the speed of mean reversion (synthetic), and whether the s-score's
+    snap-back shows in the lake before trading (2014-2019)."""
+    from psa.ou import fit_ou
+    from psa.signals import OU_DAYS, daily_scores
+
+    rng = np.random.default_rng(31)
+    synth, out = {}, {}
+    for hl in (5, 10, 20, None):
+        if hl is None:  # no mean reversion: a random walk
+            x = np.cumsum(rng.standard_normal((OU_DAYS, paths)), axis=0)
+        else:
+            b = 0.5 ** (1 / hl)
+            x = np.empty((OU_DAYS, paths))
+            x[0] = rng.standard_normal(paths)
+            for t in range(1, OU_DAYS):
+                x[t] = b * x[t - 1] + np.sqrt(1 - b**2) * rng.standard_normal(paths)
+        k = fit_ou(x)["kappa"]
+        est = np.log(2) / k * 252
+        key = "random walk" if hl is None else f"{hl} days"
+        synth[key] = {"median": float(np.nanmedian(est)), "p10": float(np.nanpercentile(est, 10)),
+                      "p90": float(np.nanpercentile(est, 90)),
+                      "pass": float(np.mean(np.nan_to_num(k) > KAPPA_MIN))}
+        out[f"synthetic, true half-life {key}: estimated half-life median (10-90%); passes the "
+            "filter"] = (f"{synth[key]['median']:.1f} ({synth[key]['p10']:.1f}-"
+                         f"{synth[key]['p90']:.1f}) days; {100 * synth[key]['pass']:.0f}%")
+    ret, u = _returns()
+    lake = {}
+    end = ret.index[ret.index <= pd.Timestamp(PICK_END)][-6]  # leave t+5 inside the zone
+    for kk in OU_KS:
+        sc = daily_scores(ret, u, kk, SIGNAL_START, end)
+        ok = sc["kappa"] > KAPPA_MIN
+        p = sc[ok]
+        ic_all, t_all, days = _ic(sc)
+        ic_p, t_p, _ = _ic(p)
+        b = pd.cut(p["s"], BUCKETS, labels=False)
+        lake[str(kk)] = {"scored": len(sc), "pass": float(ok.mean()),
+                         "half_life": float(np.median(np.log(2) / p["kappa"] * 252)),
+                         "extreme": float((p["s"].abs() > 1.25).mean()), "ic": ic_all, "t": t_all,
+                         "ic_pass": ic_p, "t_pass": t_p, "days": days,
+                         "bucket_fwd5": [float(p["fwd5"][b == j].mean()) for j in range(5)]}
+        d = lake[str(kk)]
+        out[f"lake k = {kk}: stock-days scored; pass the filter; median half-life; |s| > 1.25"] = (
+            f"{d['scored']:,}; {100 * d['pass']:.0f}%; {d['half_life']:.1f} days; "
+            f"{100 * d['extreme']:.0f}%")
+        out[f"lake k = {kk}: rank corr of −s with next-5-day residual (t), all / passing"] = (
+            f"{d['ic']:.4f} ({d['t']:.1f}) / {d['ic_pass']:.4f} ({d['t_pass']:.1f}), {days} days")
+        out[f"lake k = {kk}: next-5-day residual by s bucket (%)"] = ", ".join(
+            f"{n}: {100 * v:+.2f}" for n, v in zip(BUCKET_NAMES, d["bucket_fwd5"], strict=True))
+    ou_chart(lake, out_dir)
+    DATA.mkdir(parents=True, exist_ok=True)
+    (DATA / "ou.json").write_text(json.dumps({"synthetic": synth, "lake": lake}, indent=1))
+    return out
+
+
+REPORTS = {"universe": report_universe, "pca": report_pca, "ou": report_ou}

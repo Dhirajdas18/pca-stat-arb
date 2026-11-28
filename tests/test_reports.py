@@ -46,3 +46,17 @@ def test_report_pca_runs(tmp_path, monkeypatch):
     d = json.loads((tmp_path / "pca.json").read_text())
     assert d["months"] and out and d["k_noise_median"] >= 1
     assert (tmp_path / "pca.png").exists()
+
+
+def test_report_ou_runs(tmp_path, monkeypatch):
+    idx = pd.bdate_range("2013-01-01", periods=330)
+    rng = np.random.default_rng(2)
+    cols = [f"S{j}" for j in range(20)]
+    ret = pd.DataFrame(rng.normal(0, 0.01, (330, 20)), index=idx, columns=cols)
+    monkeypatch.setattr(r, "DATA", tmp_path)
+    monkeypatch.setattr(r, "_returns", lambda: (ret, ret.notna()))
+    monkeypatch.setattr(r, "OU_KS", ("noise",))
+    out = r.report_ou(tmp_path, paths=50)
+    d = json.loads((tmp_path / "ou.json").read_text())
+    assert d["synthetic"] and d["lake"] and out
+    assert (tmp_path / "ou.png").exists()
